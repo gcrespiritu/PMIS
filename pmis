@@ -1,0 +1,2381 @@
+import React, { useState, useMemo, useEffect } from 'react';
+import { 
+  LayoutDashboard, 
+  FolderKanban, 
+  Building2, 
+  Target, 
+  Search, 
+  Bell, 
+  Menu,
+  BarChart3,
+  Wallet,
+  Activity,
+  CheckCircle2,
+  AlertCircle,
+  FileText,
+  Plus,
+  X,
+  FileSpreadsheet,
+  ChevronDown,
+  ChevronRight,
+  FileCheck,
+  ImageIcon,
+  MapPin,
+  Upload,
+  Paperclip,
+  Info,
+  User,
+  BookOpen,
+  Lightbulb,
+  CalendarClock,
+  Users,
+  ShieldCheck,
+  Lock,
+  MessageSquarePlus,
+  Send,
+  Globe,
+  Map,
+  Edit,
+  Trash2,
+  Printer,
+  Filter
+} from 'lucide-react';
+
+import { initializeApp } from 'firebase/app';
+import { getAuth, signInWithCustomToken, signInAnonymously, onAuthStateChanged } from 'firebase/auth';
+import { getFirestore, collection, onSnapshot, doc, setDoc, deleteDoc } from 'firebase/firestore';
+
+// --- FIREBASE SETUP ---
+const firebaseConfig = typeof __firebase_config !== 'undefined' ? JSON.parse(__firebase_config) : {};
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+// EXACT PATH MAPPING
+const appId = typeof __app_id !== 'undefined' ? __app_id : 'default-app-id';
+
+// --- MOCK DATA EXTRACTED FROM PROVIDED CSVs ---
+
+const FINANCIAL_SUMMARY = {
+  totalBudget: 604777000, 
+  obligated: 245310000,   
+  disbursed: 132450000,
+  projectsCount: 150      
+};
+
+const PROGRAM_BUDGETS = [
+  { name: 'AFMA-BAR', budget: 180666000, color: 'bg-blue-600' },
+  { name: 'AFMA-Biotech', budget: 113164000, color: 'bg-indigo-500' },
+  { name: 'Rice (NRP)', budget: 48000000, color: 'bg-amber-500' },
+  { name: 'Corn (NCP)', budget: 73909000, color: 'bg-yellow-400' },
+  { name: 'HVCDP', budget: 74038000, color: 'bg-emerald-500' },
+  { name: 'Livestock (NLP)', budget: 60000000, color: 'bg-red-500' },
+  { name: 'Organic (NOAP)', budget: 55000000, color: 'bg-green-600' }
+];
+
+// Expanded BED Details Data
+const PROJECTS_DATA = [
+  // AFMA-Biotech
+  { 
+    id: 'BIO-01', title: 'Leveraging Multi-Omics and Genome Editing Tools to Enhance Classical Breeding for BBTV Resistance', agency: 'UPLB - University of the Philippines Los Baños', program: 'AFMA-Biotech', amount: 10000000, disbursed: 5000000, liquidationStatus: 'Partial', status: 'Funded', quarter: 'Q1', targetMonth: '2026-03', year: '2026', startDate: '2026-03-15', completionDate: '2028-03-15', strategy: 'Innovative Technology Development (ITD)', daStrategy: 'Strategy 1: Modernization', kra: 'Enhanced productivity', commodityCluster: 'High Value Crops', specificCommodity: 'Banana', physicalTargets: 1, piLevel1: 'Research and development activities conducted', piLevel2: 'Production-related research activities conducted', piLevel3: 'New Production-related R&D activities conducted (non-DA)', mne: { progressReview: '2026-09-15', projectImages: true }, proponent: 'UPLB Biotech Team', contactNumber: '0917-123-4567', emailAddress: 'uplb@edu.ph', region: 'Region IV-A (CALABARZON)', province: 'Laguna', municipality: 'Los Baños', barangay: 'Batong Malake', projectSites: 'UPLB IPB Greenhouses', areaCovered: '2 Hectares', description: 'Use of advanced multi-omics to create Banana Bunchy Top Virus (BBTV) resistant varieties.', generalObjectives: 'To develop durable resistance against BBTV in local banana varieties.', specificObjectives: '1. Sequence genome.\n2. Apply CRISPR-Cas9.\n3. Field validation.', expectedOutput: '2 BBTV-resistant banana lines ready for multi-location trials.', potentialImpact: 'Recovery of 30% of lost banana production.', technology: 'Genome Editing (CRISPR-Cas9)', technologyDescription: 'Multiplex gene editing.', beneficiaries: '500 Banana Farmers', ccStrategicPriority: 'Food Security', ccTypologyType: 'Adaptation', ccInstrument: 'Research and Development', gadAlignment: 'Yes', pip: 'Yes', ppan: 'Yes'
+  },
+  { 
+    id: 'BIO-02', title: 'Stacking of tungro and BLB resistance through marker-assisted breeding and multiplex gene editing (Phase II)', agency: 'PhilRice-CBC - Philippine Rice Research Institute - Crop Biotech Center', program: 'AFMA-Biotech', amount: 3600000, disbursed: 0, liquidationStatus: 'Pending', status: 'Pipeline', quarter: 'Q2', targetMonth: '2026-06', year: '2026', startDate: '', completionDate: '', strategy: 'Innovative Technology Development (ITD)', daStrategy: 'Strategy 1: Modernization', kra: 'Enhanced productivity', commodityCluster: 'Cereals', specificCommodity: 'Rice', physicalTargets: 1, piLevel1: 'Research and development activities conducted', piLevel2: 'Production-related research activities conducted', piLevel3: 'New Production-related R&D activities conducted (DA)', mne: {}, proponent: 'PhilRice CBC Team', contactNumber: '', emailAddress: 'cbc@philrice.gov.ph', region: 'Region III (Central Luzon)', province: 'Nueva Ecija', municipality: 'Science City of Muñoz', barangay: 'Maligaya', projectSites: 'PhilRice Central Experiment Station', areaCovered: '5 Hectares', description: 'Phase II implementation of multiplex gene editing for rice resistance.', generalObjectives: 'To commercialize tungro and BLB resistant rice lines.', specificObjectives: 'Multi-location field trials of edited lines.', expectedOutput: 'New rice varieties resistant to major diseases.', potentialImpact: 'Significant reduction in yield loss.', technology: 'Marker-assisted Breeding & Editing', technologyDescription: 'Stacking multiple resistance genes.', beneficiaries: 'National Rice Farmers', ccStrategicPriority: 'Food Security', ccTypologyType: 'Adaptation', ccInstrument: 'Research and Development', gadAlignment: 'No', pip: 'Yes', ppan: 'No'
+  },
+  // Rice (NRP)
+  { 
+    id: 'NRP-01', title: 'Achieving Sufficiency Through Agricultural Productivity (ASAP): RDE Program for Enhanced Dry Direct Seeded Rice System', agency: 'BPSU - Bataan Peninsula State University', program: 'Rice (NRP)', amount: 10000000, disbursed: 0, liquidationStatus: 'Pending', status: 'Pipeline', quarter: 'Q3', targetMonth: '2026-07', year: '2026', startDate: '2026-08-01', completionDate: '2027-12-31', strategy: 'Innovative Technology Development (ITD)', daStrategy: 'Strategy 2: Industrialization', kra: 'Increased income', commodityCluster: 'Cereals', specificCommodity: 'Rice', physicalTargets: 1, piLevel1: 'Research and development activities conducted', piLevel2: 'Extension-related research activities conducted', piLevel3: 'Continuing Extension-related R&D activities conducted (non-DA)', mne: {}, proponent: 'PDD Rice Team', contactNumber: '0918-987-6543', emailAddress: 'bpsu.research@gov.ph', region: 'Region III (Central Luzon)', province: 'Bataan', municipality: 'Abucay', barangay: 'Capitangan', projectSites: 'BPSU Abucay Campus', areaCovered: '50 Hectares', description: 'RDE Program for eDDSRS aimed at improving yield while conserving water.', generalObjectives: 'Establish a robust dry direct-seeded rice system.', specificObjectives: 'Validate eDDSRS protocol in Bataan.', expectedOutput: 'Standardized eDDSRS Manual.', potentialImpact: '20% reduction in water usage.', technology: 'Enhanced Dry Direct Seeded Rice System', technologyDescription: 'Mechanized, water-saving rice establishment.', beneficiaries: '200 Rice Farmers', ccStrategicPriority: 'Food Security', ccTypologyType: 'Adaptation', ccInstrument: 'Research and Development', gadAlignment: 'Yes', pip: 'No', ppan: 'No'
+  },
+  { 
+    id: 'NRP-02', title: 'Sustainable Rice Ecosystems (SURE) for Climate-Adaptive Communities', agency: 'IRRI - International Rice Research Institute', program: 'Rice (NRP)', amount: 5000000, disbursed: 5000000, liquidationStatus: 'Fully Liquidated', status: 'Fully Disbursed', quarter: 'Q1', targetMonth: '2026-02', year: '2026', startDate: '2026-02-01', completionDate: '2028-02-01', strategy: 'Scaling of Agricultural Technology (SAT)', daStrategy: 'Strategy 1: Modernization', kra: 'Reduced import dependency/improved self-sufficiency', commodityCluster: 'Cereals', specificCommodity: 'Rice', physicalTargets: 1, piLevel1: 'Research and development activities conducted', piLevel2: 'Production-related research activities conducted', piLevel3: 'New Production-related R&D activities conducted (non-DA)', mne: { progressReview: '2026-03-15', projectImages: true }, proponent: 'PDD Rice Team', contactNumber: '', emailAddress: 'irri.hq@irri.org', region: 'NCR (National Capital Region)', province: 'Metro Manila', municipality: 'Manila', barangay: '', projectSites: 'Multiple Regions', areaCovered: '100 Hectares', description: 'Scaling of market-driven rice breeding technologies.', generalObjectives: 'Accelerate adoption of climate-resilient DDSR varieties.', specificObjectives: 'Distribute 1,000 kg of improved seeds.', expectedOutput: 'Adoption of SURE technologies in 50 communities.', potentialImpact: 'Enhanced resilience against drought.', technology: 'Climate-Smart DDSR Varieties', technologyDescription: 'High-yielding rice varieties.', beneficiaries: '5000 Rice Farmers', ccStrategicPriority: 'Cross Cutting', ccTypologyType: 'Adaptation', ccInstrument: 'Action Delivery', gadAlignment: 'Yes', pip: 'Yes', ppan: 'Yes'
+  },
+  // Corn (NCP)
+  { 
+    id: 'NCP-01', title: 'Development of High-Yielding Corn OPV and Varietal Hybrid in Region 02', agency: 'DA-RFO 2 - DA-Regional Field Office 2', program: 'Corn (NCP)', amount: 2500000, disbursed: 2500000, liquidationStatus: 'Fully Liquidated', status: 'Fully Disbursed', quarter: 'Q1', targetMonth: '2026-02', year: '2026', startDate: '2026-02-25', completionDate: '2027-02-25', strategy: 'Innovative Technology Development (ITD)', daStrategy: 'Strategy 1: Modernization', kra: 'Enhanced productivity', commodityCluster: 'Cereals', specificCommodity: 'Yellow Corn', physicalTargets: 1, piLevel1: 'Research and development activities conducted', piLevel2: 'Production-related research activities conducted', piLevel3: 'New Production-related R&D activities conducted (DA)', mne: { financialReport: 'Cleared', monitoringReport: 'Accepted' }, proponent: 'M.V. Jonas', contactNumber: '0919-111-2222', emailAddress: 'darfo2.research@da.gov.ph', region: 'Region II (Cagayan Valley)', province: 'Isabela', municipality: 'Ilagan City', barangay: 'San Felipe', projectSites: 'CVIARC Experiment Station', areaCovered: '10 Hectares', description: 'Breeding program to develop high-yielding OPV.', generalObjectives: 'To develop new high-yielding corn OPVs.', specificObjectives: 'Conduct yield trials of 10 promising lines.', expectedOutput: '2 NSIC-registered Yellow Corn OPVs.', potentialImpact: 'Provide affordable seeds.', technology: 'Improved Corn OPV Breeding', technologyDescription: 'Conventional selective breeding.', beneficiaries: '1000 Corn Farmers', ccStrategicPriority: 'Food Security', ccTypologyType: 'Adaptation', ccInstrument: 'Research and Development', gadAlignment: 'No', pip: 'Yes', ppan: 'No'
+  },
+  { 
+    id: 'NCP-02', title: 'Scaling-up of Fall Armyworm (FAW) Management Protocols in Mindanao', agency: 'DA-RFO 10 - DA-Regional Field Office 10', program: 'Corn (NCP)', amount: 4500000, disbursed: 2000000, liquidationStatus: 'Partial', status: 'Funded', quarter: 'Q2', targetMonth: '2026-04', year: '2026', startDate: '2026-04-10', completionDate: '2027-04-10', strategy: 'Scaling of Agricultural Technology (SAT)', daStrategy: 'Strategy 3: Export Promotion', kra: 'Improved food security and proper nutrition', commodityCluster: 'Cereals', specificCommodity: 'White Corn', physicalTargets: 2, piLevel1: 'Research and development activities conducted', piLevel2: 'Extension-related research activities conducted', piLevel3: 'Continuing Extension-related R&D activities conducted (DA)', mne: { progressReview: '2026-08-10' }, proponent: 'Crop Protection Division', contactNumber: '', emailAddress: 'rfo10@da.gov.ph', region: 'Region X (Northern Mindanao)', province: 'Bukidnon', municipality: 'Malaybalay City', barangay: '', projectSites: 'Multiple farm clusters', areaCovered: '500 Hectares', description: 'Area-wide deployment of integrated pest management against FAW.', generalObjectives: 'Minimize FAW infestation below 5% economic threshold.', specificObjectives: 'Deploy biological control agents (Trichogramma).', expectedOutput: 'Reduced crop damage by 40%.', potentialImpact: 'Securing white corn supply for human consumption.', technology: 'Biological Control (Trichogramma)', technologyDescription: 'Mass rearing and release of parasitoids.', beneficiaries: '2000 Corn Farmers', ccStrategicPriority: 'Food Security', ccTypologyType: 'Mitigation', ccInstrument: 'Action Delivery', gadAlignment: 'Yes', pip: 'No', ppan: 'Yes'
+  },
+  // HVCDP
+  { 
+    id: 'HV-01', title: 'Scaling of biopesticide to manage arabica coffee borer', agency: 'BSU - Benguet State University', program: 'HVCDP', amount: 2500000, disbursed: 1000000, liquidationStatus: 'Partial', status: 'Partial', quarter: 'Q1', targetMonth: '2026-04', year: '2026', startDate: '2026-04-15', completionDate: '2027-04-14', strategy: 'Scaling of Agricultural Technology (SAT)', daStrategy: 'Strategy 3: Export Promotion', kra: 'Increased income', commodityCluster: 'Coffee/Cacao', specificCommodity: 'Arabica Coffee', physicalTargets: 1, piLevel1: 'Research and development activities conducted', piLevel2: 'Market-related research activities conducted', piLevel3: 'Continuing Market-related R&D activities conducted (non-DA)', mne: {}, proponent: 'BSU Coffee Research Institute', contactNumber: '0920-333-4444', emailAddress: 'cri@bsu.edu.ph', region: 'CAR (Cordillera Administrative Region)', province: 'Benguet', municipality: 'La Trinidad', barangay: 'Balili', projectSites: 'BSU Demo Farms', areaCovered: '20 Hectares', description: 'Validation of locally developed biopesticide.', generalObjectives: 'Manage CBB infestations organically.', specificObjectives: 'Produce 1000L of biopesticide.', expectedOutput: 'CBB infestation reduced to below 5%.', potentialImpact: 'Securing specialty coffee grading.', technology: 'Fungal Biopesticide', technologyDescription: 'Beauveria bassiana formulation.', beneficiaries: '300 Arabica Coffee Growers', ccStrategicPriority: 'Cross Cutting', ccTypologyType: 'Mitigation', ccInstrument: 'Action Delivery', gadAlignment: 'Yes', pip: 'No', ppan: 'Yes'
+  },
+  { 
+    id: 'HV-02', title: 'Optimization of Postharvest Handling and Packaging for Premium Cacao Beans', agency: 'DA-RFO 11 - DA-Regional Field Office 11', program: 'HVCDP', amount: 5000000, disbursed: 5000000, liquidationStatus: 'Fully Liquidated', status: 'Fully Disbursed', quarter: 'Q1', targetMonth: '2026-01', year: '2026', startDate: '2026-01-20', completionDate: '2026-12-20', strategy: 'Innovative Technology Development (ITD)', daStrategy: 'Strategy 4: Enterprise Development', kra: 'Enhanced productivity', commodityCluster: 'Coffee/Cacao', specificCommodity: 'Cacao', physicalTargets: 1, piLevel1: 'Research and development activities completed', piLevel2: 'Postharvest-related research activities completed', piLevel3: 'New Postharvest-related R&D activities completed (DA)', mne: { terminalReport: 'Accepted', financialReport: 'Cleared' }, proponent: 'Agribusiness Division RFO 11', contactNumber: '', emailAddress: 'cacao@rfo11.da.gov.ph', region: 'Region XI (Davao Region)', province: 'Davao del Sur', municipality: 'Davao City', barangay: '', projectSites: 'Davao Cacao Centers', areaCovered: '', description: 'Development of standardized fermentation and solar drying protocols.', generalObjectives: 'Achieve consistent fine-flavor cacao grade.', specificObjectives: 'Test 3 different fermentation box designs.', expectedOutput: 'Standardized Cacao Postharvest Manual.', potentialImpact: 'Increase export price premium by 15%.', technology: 'Cascade Fermentation Boxes', technologyDescription: 'Tiered wooden boxes for optimal aeration.', beneficiaries: '5 Cacao Cooperatives', ccStrategicPriority: 'Cross Cutting', ccTypologyType: 'Adaptation', ccInstrument: 'Research and Development', gadAlignment: 'Yes', pip: 'Yes', ppan: 'No'
+  },
+  // Livestock (NLP)
+  { 
+    id: 'NLP-01', title: 'Field Validation of Copra Meal as Supplement to Protein and Energy Source Ingredient for Backyard Swine Diet', agency: 'DA-RFO 4A - DA-Regional Field Office 4A', program: 'Livestock (NLP)', amount: 4000000, disbursed: 0, liquidationStatus: 'Pending', status: 'Pipeline', quarter: 'Q1', targetMonth: '2026-02', year: '2026', startDate: '', completionDate: '', strategy: 'Innovative Technology Development (ITD)', daStrategy: 'Strategy 2: Industrialization', kra: 'Reduced import dependency/improved self-sufficiency', commodityCluster: 'Livestock', specificCommodity: 'Swine', physicalTargets: 1, piLevel1: 'Research and development activities conducted', piLevel2: 'Production-related research activities conducted', piLevel3: 'New Production-related R&D activities conducted (DA)', mne: {}, proponent: 'Livestock Research Team', contactNumber: '049-536-1234', emailAddress: 'rfo4a@da.gov.ph', region: 'Region IV-A (CALABARZON)', province: 'Batangas', municipality: 'Batangas City', barangay: '', projectSites: 'Various backyard farms', areaCovered: '', description: 'Validation of copra meal formulations.', generalObjectives: 'Reduce feed cost of backyard swine raisers.', specificObjectives: 'Formulate 3 diets with varying copra meal inclusion.', expectedOutput: 'Standardized feeding guide.', potentialImpact: 'Decrease commercial feed dependency.', technology: 'Copra Meal Feed Formulation', technologyDescription: 'Nutritionally balanced swine diets.', beneficiaries: '300 Backyard Swine Raisers', ccStrategicPriority: 'Food Security', ccTypologyType: 'Mitigation', ccInstrument: 'Research and Development', gadAlignment: 'Yes', pip: 'No', ppan: 'Yes'
+  },
+  { 
+    id: 'NLP-02', title: 'Optimizing Poultry Sperm Cryopreservation with Biotechnology', agency: 'PCC - Philippine Carabao Center', program: 'Livestock (NLP)', amount: 6598457, disbursed: 6598457, liquidationStatus: 'Partial', status: 'Fully Disbursed', quarter: 'Q2', targetMonth: '2026-04', year: '2026', startDate: '2026-05-01', completionDate: '2028-05-01', strategy: 'Innovative Technology Development (ITD)', daStrategy: 'Strategy 1: Modernization', kra: 'Enhanced productivity', commodityCluster: 'Livestock', specificCommodity: 'Poultry', physicalTargets: 1, piLevel1: 'Research and development activities conducted', piLevel2: 'Production-related research activities conducted', piLevel3: 'New Production-related R&D activities conducted (DA)', mne: { progressReview: '2026-11-01' }, proponent: 'Cryo-Genetics Lab', contactNumber: '', emailAddress: 'pcc@gov.ph', region: 'Region III (Central Luzon)', province: 'Nueva Ecija', municipality: 'Science City of Muñoz', barangay: '', projectSites: 'PCC Gene Pool', areaCovered: '', description: 'Advanced freezing protocols for native chicken genetic conservation.', generalObjectives: 'Improve post-thaw viability of native poultry sperm.', specificObjectives: 'Test 5 novel cryoprotectants.', expectedOutput: 'Cryopreservation protocol yielding >60% viability.', potentialImpact: 'Conservation of indigenous genetic resources.', technology: 'Sperm Cryopreservation', technologyDescription: 'Liquid nitrogen vitrification with proprietary extenders.', beneficiaries: 'National Poultry Breeders', ccStrategicPriority: 'Food Security', ccTypologyType: 'Adaptation', ccInstrument: 'Research and Development', gadAlignment: 'No', pip: 'Yes', ppan: 'No'
+  },
+  // Organic (NOAP)
+  { 
+    id: 'NOAP-01', title: 'Enhancing Productivity of Queen Pineapple through Organic Farming Technology Adaptation', agency: 'DA-RFO 5 - DA-Regional Field Office 5', program: 'Organic (NOAP)', amount: 3000000, disbursed: 1500000, liquidationStatus: 'Partial', status: 'Partial', quarter: 'Q1', targetMonth: '2026-03', year: '2026', startDate: '2026-03-10', completionDate: '2027-03-10', strategy: 'Scaling of Agricultural Technology (SAT)', daStrategy: 'Strategy 3: Export Promotion', kra: 'Increased income', commodityCluster: 'High Value Crops', specificCommodity: 'Queen Pineapple', physicalTargets: 1, piLevel1: 'Research and development activities conducted', piLevel2: 'Extension-related research activities conducted', piLevel3: 'New Extension-related R&D activities conducted (DA)', mne: { progressReview: '2026-08-01' }, proponent: 'DA RFO 5 NOAP Team', contactNumber: '', emailAddress: 'noap.rfo5@da.gov.ph', region: 'Region V (Bicol Region)', province: 'Camarines Norte', municipality: 'Daet', barangay: '', projectSites: 'Camarines Norte Experiment Station', areaCovered: '15 Hectares', description: 'Adaptation of organic fertilization protocols specific for Queen Pineapple.', generalObjectives: 'Promote organic farming practices in Bicol.', specificObjectives: 'Establish 3 organic demo farms.', expectedOutput: '3 Demo Farms, 1 Organic Protocol Manual.', potentialImpact: 'Increase premium organic pineapple production by 20%.', technology: 'Organic Fertilization Protocol', technologyDescription: 'Use of vermicompost and bio-stimulants.', beneficiaries: '100 Pineapple Farmers', ccStrategicPriority: 'Cross Cutting', ccTypologyType: 'Mitigation', ccInstrument: 'Action Delivery', gadAlignment: 'Yes', pip: 'Yes', ppan: 'No'
+  },
+  // AFMA-BAR
+  { 
+    id: 'AFMA-01', title: 'Technology Business Incubation Program in DA RFO 5', agency: 'DA-RFO 5 - DA-Regional Field Office 5', program: 'AFMA-BAR', amount: 5000000, disbursed: 5000000, liquidationStatus: 'Fully Liquidated', status: 'Fully Disbursed', quarter: 'Q2', targetMonth: '2026-05', year: '2026', startDate: '2026-05-15', completionDate: '2027-05-15', strategy: 'Scaling of Agricultural Technology (SAT)', daStrategy: 'Strategy 4: Enterprise Development', kra: 'Poverty reduction', commodityCluster: 'Multiple', specificCommodity: 'Various', physicalTargets: 1, piLevel1: 'Technologies supported for commercialization', piLevel2: 'Technologies supported for commercialization', piLevel3: 'Technologies supported for commercialization', mne: { completionReview: '2027-06-10', projectSignages: true, terminalReport: 'Draft Submitted' }, proponent: 'AMAD RFO 5', contactNumber: '', emailAddress: 'amad.rfo5@da.gov.ph', region: 'Region V (Bicol Region)', province: 'Camarines Sur', municipality: 'Pili', barangay: 'San Agustin', projectSites: 'DA RFO 5 TBI Facility', areaCovered: '', description: 'Establishment and operation of a Technology Business Incubator (TBI).', generalObjectives: 'Accelerate the commercialization of R4D generated technologies.', specificObjectives: 'Incubate 10 agri-startups.', expectedOutput: '10 successful agri-businesses.', potentialImpact: 'Job creation and increased rural income.', technology: 'Business Incubation', technologyDescription: 'Facility access and FDA registration assistance.', beneficiaries: '10 Agri-preneurs', ccStrategicPriority: 'Cross Cutting', ccTypologyType: 'Adaptation', ccInstrument: 'Policy and Governance', gadAlignment: 'Yes', pip: 'Yes', ppan: 'No'
+  },
+  { 
+    id: 'AFMA-02', title: 'Policy Research on the Economic Impact of Mandated Rice Tariffication Revisions', agency: 'SEARCA', program: 'AFMA-BAR', amount: 3500000, disbursed: 1000000, liquidationStatus: 'Partial', status: 'Funded', quarter: 'Q3', targetMonth: '2026-08', year: '2026', startDate: '2026-09-01', completionDate: '2027-02-28', strategy: 'Policy Research (PR)', daStrategy: 'Strategy 5: Legislation', kra: 'Improved food security and proper nutrition', commodityCluster: 'Cereals', specificCommodity: 'Rice', physicalTargets: 1, piLevel1: 'Research and development activities conducted', piLevel2: 'Policy-related research activities conducted', piLevel3: 'New Policy-related R&D activities conducted (non-DA)', mne: {}, proponent: 'Policy Division SEARCA', contactNumber: '', emailAddress: 'policy@searca.org', region: 'Region IV-A (CALABARZON)', province: 'Laguna', municipality: 'Los Baños', barangay: '', projectSites: 'SEARCA Headquarters', areaCovered: '', description: 'Comprehensive macro-economic study on tariff revisions.', generalObjectives: 'Assess impacts on local palay farmgate prices.', specificObjectives: 'Conduct econometric modeling.', expectedOutput: '1 Policy Brief submitted to Congress.', potentialImpact: 'Data-driven legislative adjustments.', technology: 'Econometric Modeling', technologyDescription: 'Data analytics on agricultural trade.', beneficiaries: 'Policymakers, DA Planners', ccStrategicPriority: 'Food Security', ccTypologyType: 'Adaptation', ccInstrument: 'Policy and Governance', gadAlignment: 'No', pip: 'No', ppan: 'No'
+  },
+  { 
+    id: 'AFMA-03', title: 'Upgrading of Soil Testing and Plant Pathology Laboratories in CAR', agency: 'DA-CAR - DA-Cordillera Administrative Region', program: 'AFMA-BAR', amount: 8000000, disbursed: 8000000, liquidationStatus: 'Pending', status: 'Fully Disbursed', quarter: 'Q1', targetMonth: '2026-01', year: '2026', startDate: '2026-02-15', completionDate: '2026-10-15', strategy: 'Institutional Development (ID)', daStrategy: 'Strategy 1: Modernization', kra: 'Enhanced productivity', commodityCluster: 'Multiple', specificCommodity: 'Various', physicalTargets: 1, piLevel1: 'Research facilities upgraded', piLevel2: 'Research facilities upgraded', piLevel3: 'Research facilities upgraded', mne: { progressReview: '2026-05-15' }, proponent: 'ILD CAR', contactNumber: '', emailAddress: 'ild.car@da.gov.ph', region: 'CAR (Cordillera Administrative Region)', province: 'Benguet', municipality: 'Baguio City', barangay: '', projectSites: 'BPI Compound', areaCovered: '', description: 'Procurement of advanced mass spectrometry equipment for accurate soil profiling.', generalObjectives: 'Modernize regional R&D testing capacity.', specificObjectives: 'Install and operationalize 3 new lab machines.', expectedOutput: 'Fully functional ISO-certified soil lab.', potentialImpact: 'Accurate fertilizer recommendations preventing soil degradation.', technology: 'Laboratory Upgrading', technologyDescription: 'Installation of advanced spectrometers.', beneficiaries: 'Regional Researchers, Farmers', ccStrategicPriority: 'Cross Cutting', ccTypologyType: 'Adaptation', ccInstrument: 'Research and Development', gadAlignment: 'Yes', pip: 'Yes', ppan: 'No'
+  }
+];
+
+const AGENCIES_DATA = [
+  { name: 'Bataan Peninsula State University', released: 10664900, liquidated: 10664900, rate: 1.0000 },
+  { name: 'Benguet State University', released: 57252332.52, liquidated: 46970374.38, rate: 0.8204 },
+  { name: 'Biotechnology Coalition of the Philippines', released: 40627408.96, liquidated: 36211924.13, rate: 0.8913 },
+  { name: 'Bureau of Animal Industry', released: 49288271.9, liquidated: 30988272.9, rate: 0.6287 },
+  { name: 'Central Luzon State University', released: 162277993.87, liquidated: 156375495.83, rate: 0.9636 },
+  { name: 'Philippine Fiber Industry Development Authority', released: 83713767.59, liquidated: 61007992.39, rate: 0.7287 },
+  { name: 'Philippine Rice Research Institute', released: 1553085036.22, liquidated: 1441020999.34, rate: 0.9278 },
+  { name: 'SIKAP/STRIVE Foundation, Inc.', released: 20886929.52, liquidated: 18990410, rate: 0.9092 },
+  { name: 'Southeast Asian Regional Center (SEARCA)', released: 47604927.43, liquidated: 47604927.43, rate: 1.0000 },
+  { name: 'DA-RFO 2', released: 12500000, liquidated: 12500000, rate: 1.0000 },
+  { name: 'DA-RFO 5', released: 8000000, liquidated: 6500000, rate: 0.8125 },
+  { name: 'DA-RFO 10', released: 2000000, liquidated: 500000, rate: 0.2500 },
+  { name: 'PCC - Philippine Carabao Center', released: 6598457, liquidated: 3000000, rate: 0.4546 },
+  { name: 'IRRI', released: 4442438, liquidated: 4442438, rate: 1.0000 },
+  { name: 'UPLB', released: 15000000, liquidated: 5000000, rate: 0.3333 }
+];
+
+const ORS_DV_DATA = [
+  { id: '1', date: '2026-01-13', roaNumber: '02-101101-2026-01-14', payee: 'IRRI', title: 'Sustainable Rice Ecosystems (SURE) for Climate-Adaptive Communities', obligated: 5000000, disbursed: 5000000, datePaid: '2026-02-10', fundSource: 'Rice (NRP)' },
+  { id: '2', date: '2026-01-27', roaNumber: '02-101101-2026-01-141', payee: 'DA-RFO 2', title: 'Development of High-Yielding Corn OPV and Varietal Hybrid in Region 02', obligated: 2500000, disbursed: 2500000, datePaid: '2026-02-25', fundSource: 'Corn (NCP)' },
+  { id: '3', date: '2026-02-04', roaNumber: '02-101101-2026-02-183', payee: 'DA-RFO 5', title: 'Technology Business Incubation Program in DA RFO 5', obligated: 5000000, disbursed: 5000000, datePaid: '2026-02-16', fundSource: 'AFMA-BAR' },
+  { id: '4', date: '2026-02-12', roaNumber: '02-101101-2026-02-218', payee: 'DA-CAR', title: 'Upgrading of Soil Testing and Plant Pathology Laboratories in CAR', obligated: 8000000, disbursed: 8000000, datePaid: '2026-02-20', fundSource: 'AFMA-BAR' },
+  { id: '5', date: '2026-02-16', roaNumber: '02-101101-2026-02-230', payee: 'BSU - Benguet State University', title: 'Scaling of biopesticide to manage arabica coffee borer', obligated: 2500000, disbursed: 1000000, datePaid: '2026-03-01', fundSource: 'HVCDP' },
+  { id: '6', date: '2026-02-20', roaNumber: '02-101101-2026-02-252', payee: 'PCC - Philippine Carabao Center', title: 'Optimizing Poultry Sperm Cryopreservation with Biotechnology', obligated: 6598457.48, disbursed: 6598457.48, datePaid: '2026-03-05', fundSource: 'Livestock (NLP)' },
+  { id: '7', date: '2026-02-25', roaNumber: '02-101101-2026-02-258', payee: 'UPLB', title: 'Leveraging Multi-Omics and Genome Editing Tools to Enhance Classical Breeding for BBTV Resistance', obligated: 10000000, disbursed: 5000000, datePaid: '2026-03-20', fundSource: 'AFMA-Biotech' },
+  { id: '8', date: '2026-03-05', roaNumber: '02-101101-2026-03-300', payee: 'DA-RFO 5', title: 'Enhancing Productivity of Queen Pineapple through Organic Farming Technology Adaptation', obligated: 3000000, disbursed: 1500000, datePaid: '2026-03-15', fundSource: 'Organic (NOAP)' },
+  { id: '9', date: '2026-03-12', roaNumber: '02-101101-2026-03-320', payee: 'DA-RFO 11', title: 'Optimization of Postharvest Handling and Packaging for Premium Cacao Beans', obligated: 5000000, disbursed: 5000000, datePaid: '2026-03-25', fundSource: 'HVCDP' },
+  { id: '10', date: '2026-04-01', roaNumber: '02-101101-2026-04-405', payee: 'DA-RFO 10', title: 'Scaling-up of Fall Armyworm (FAW) Management Protocols in Mindanao', obligated: 4500000, disbursed: 2000000, datePaid: '2026-04-20', fundSource: 'Corn (NCP)' },
+  { id: '11', date: '2026-05-10', roaNumber: '02-101101-2026-05-550', payee: 'SEARCA', title: 'Policy Research on the Economic Impact of Mandated Rice Tariffication Revisions', obligated: 3500000, disbursed: 1000000, datePaid: '2026-06-01', fundSource: 'AFMA-BAR' },
+  { id: '12', date: '2026-06-15', roaNumber: '02-101101-2026-06-610', payee: 'PhilRice-CBC', title: 'Stacking of tungro and BLB resistance through marker-assisted breeding and multiplex gene editing (Phase II)', obligated: 3600000, disbursed: 0, datePaid: null, fundSource: 'AFMA-Biotech' },
+  { id: '13', date: '2026-07-02', roaNumber: '02-101101-2026-07-701', payee: 'BPSU', title: 'Achieving Sufficiency Through Agricultural Productivity (ASAP): RDE Program for Enhanced Dry Direct Seeded Rice System', obligated: 10000000, disbursed: 0, datePaid: null, fundSource: 'Rice (NRP)' },
+  { id: '14', date: '2026-01-20', roaNumber: '02-101101-2026-01-100', payee: 'DA-RFO 4A', title: 'Field Validation of Copra Meal as Supplement to Protein and Energy Source Ingredient for Backyard Swine Diet', obligated: 4000000, disbursed: 0, datePaid: null, fundSource: 'Livestock (NLP)' }
+];
+
+const PHILIPPINE_LOCATIONS = {
+  "NCR (National Capital Region)": {
+    "Metro Manila": ["Manila", "Quezon City", "Makati", "Taguig", "Pasig", "Caloocan", "Las Piñas", "Malabon", "Mandaluyong", "Marikina", "Muntinlupa", "Navotas", "Parañaque", "Pasay", "Pateros", "San Juan", "Valenzuela"]
+  },
+  "CAR (Cordillera Administrative Region)": {
+    "Abra": ["Bangued", "Bucay", "Dolores", "Lagayan", "Peñarrubia"],
+    "Apayao": ["Kabugao", "Conner", "Flora", "Luna", "Pudtol"],
+    "Benguet": ["Baguio City", "La Trinidad", "Itogon", "Mankayan", "Tuba"],
+    "Ifugao": ["Lagawe", "Banaue", "Alfonso Lista", "Lamut", "Kiangan"],
+    "Kalinga": ["Tabuk City", "Rizal", "Pinukpuk", "Tinglayan", "Lubuagan"],
+    "Mountain Province": ["Bontoc", "Bauko", "Sagada", "Besao", "Paracelis"]
+  },
+  "Region I (Ilocos Region)": {
+    "Ilocos Norte": ["Laoag City", "Batac City", "Pagudpud", "San Nicolas", "Dingras"],
+    "Ilocos Sur": ["Vigan City", "Candon City", "Narvacan", "Tagudin", "Santa Cruz"],
+    "La Union": ["San Fernando City", "Agoo", "Bauang", "Rosario", "Aringay"],
+    "Pangasinan": ["Lingayen", "Dagupan City", "Alaminos City", "Urdaneta City", "San Carlos City"]
+  },
+  "Region II (Cagayan Valley)": {
+    "Batanes": ["Basco", "Itbayat", "Sabtang", "Ivana", "Uyugan"],
+    "Cagayan": ["Tuguegarao City", "Aparri", "Lal-lo", "Baggao", "Gonzaga"],
+    "Isabela": ["Ilagan City", "Cauayan City", "Santiago City", "Alicia", "Echague"],
+    "Nueva Vizcaya": ["Bayombong", "Solano", "Bambang", "Bagabag", "Aritao"],
+    "Quirino": ["Cabarroguis", "Maddela", "Diffun", "Aglipay", "Saguday"]
+  },
+  "Region III (Central Luzon)": {
+    "Aurora": ["Baler", "Casiguran", "Dingalan", "Dipaculao", "Maria Aurora"],
+    "Bataan": ["Balanga City", "Mariveles", "Dinalupihan", "Hermosa", "Orani"],
+    "Bulacan": ["Malolos City", "Meycauayan City", "San Jose del Monte City", "Baliuag", "Bocaue"],
+    "Nueva Ecija": ["Palayan City", "Cabanatuan City", "Science City of Muñoz", "Gapan City", "San Jose City"],
+    "Pampanga": ["San Fernando City", "Angeles City", "Mabalacat City", "Guagua", "Lubao"],
+    "Tarlac": ["Tarlac City", "Capas", "Concepcion", "Paniqui", "Camiling"],
+    "Zambales": ["Iba", "Olongapo City", "Subic", "Castillejos", "Masinloc"]
+  },
+  "Region IV-A (CALABARZON)": {
+    "Batangas": ["Batangas City", "Lipa City", "San Juan", "Bauan", "Santo Tomas City"],
+    "Cavite": ["Imus City", "Bacoor City", "Dasmariñas City", "Tagaytay City", "General Trias City"],
+    "Laguna": ["Santa Cruz", "Biñan City", "Calamba City", "San Pablo City", "San Pedro City"],
+    "Quezon": ["Lucena City", "Tayabas City", "Sariaya", "Candelaria", "Tiaong"],
+    "Rizal": ["Antipolo City", "Cainta", "Taytay", "Binangonan", "San Mateo"]
+  },
+  "Region IV-B (MIMAROPA)": {
+    "Marinduque": ["Boac", "Gasan", "Santa Cruz", "Buenavista", "Mogpog"],
+    "Occidental Mindoro": ["Mamburao", "San Jose", "Sablayan", "San Rizal", "Calintaan"],
+    "Oriental Mindoro": ["Calapan City", "Puerto Galera", "Pinamalayan", "Bongabong", "Roxas"],
+    "Palawan": ["Puerto Princesa City", "Coron", "El Nido", "Brooke's Point", "Roxas"],
+    "Romblon": ["Romblon", "Odiongan", "San Agustin", "Looc", "Cajidiocan"]
+  },
+  "Region V (Bicol Region)": {
+    "Albay": ["Legazpi City", "Ligao City", "Tabaco City", "Daraga", "Polangui"],
+    "Camarines Norte": ["Daet", "Labo", "Jose Panganiban", "Paracale", "Vinzons"],
+    "Camarines Sur": ["Pili", "Naga City", "Iriga City", "Nabua", "Calabanga"],
+    "Catanduanes": ["Virac", "Bato", "San Andres", "Caramoran", "Pandan"],
+    "Masbate": ["Masbate City", "Aroroy", "Milagros", "Cataingan", "Placer"],
+    "Sorsogon": ["Sorsogon City", "Bulan", "Matnog", "Gubat", "Castilla"]
+  },
+  "Region VI (Western Visayas)": {
+    "Aklan": ["Kalibo", "Malay", "Ibajay", "Banga", "New Washington"],
+    "Antique": ["San Jose de Buenavista", "Sibalom", "Culasi", "Pandan", "Hamtic"],
+    "Capiz": ["Roxas City", "Panay", "Dumarao", "Pontevedra", "Sigma"],
+    "Guimaras": ["Jordan", "Buenavista", "Nueva Valencia", "San Lorenzo", "Sibunag"],
+    "Iloilo": ["Iloilo City", "Passi City", "Oton", "Pototan", "Calinog"],
+    "Negros Occidental": ["Bacolod City", "Bago City", "Kabankalan City", "Cadiz City", "Silay City"]
+  },
+  "Region VII (Central Visayas)": {
+    "Bohol": ["Tagbilaran City", "Carmen", "Ubay", "Talibon", "Tubigon"],
+    "Cebu": ["Cebu City", "Mandaue City", "Lapu-Lapu City", "Talisay City", "Toledo City"],
+    "Negros Oriental": ["Dumaguete City", "Bais City", "Bayawan City", "Guihulngan City", "Tanjay City"],
+    "Siquijor": ["Siquijor", "Larena", "Lazi", "Maria", "San Juan"]
+  },
+  "Region VIII (Eastern Visayas)": {
+    "Biliran": ["Naval", "Almeria", "Caibiran", "Cabucgayan", "Kawayan"],
+    "Eastern Samar": ["Borongan City", "Guiuan", "Dolores", "Oras", "Taft"],
+    "Leyte": ["Tacloban City", "Ormoc City", "Baybay City", "Palo", "Carigara"],
+    "Northern Samar": ["Catarman", "Laoang", "Allen", "Lavezares", "Palapag"],
+    "Samar": ["Catbalogan City", "Calbayog City", "Basey", "Gandara", "Santa Margarita"],
+    "Southern Leyte": ["Maasin City", "Sogod", "Macrohon", "Bontoc", "Malitbog"]
+  },
+  "Region IX (Zamboanga Peninsula)": {
+    "Zamboanga del Norte": ["Dipolog City", "Dapitan City", "Sindangan", "Liloy", "Siocon"],
+    "Zamboanga del Sur": ["Pagadian City", "Zamboanga City", "Molave", "Margosatubig", "Mahayag"],
+    "Zamboanga Sibugay": ["Ipil", "Titay", "Kabasalan", "Diplahan", "Naga"]
+  },
+  "Region X (Northern Mindanao)": {
+    "Bukidnon": ["Malaybalay City", "Valencia City", "Manolo Fortich", "Maramag", "Quezon"],
+    "Camiguin": ["Mambajao", "Mahinog", "Catarman", "Sagay", "Guinsiliban"],
+    "Lanao del Norte": ["Tubod", "Iligan City", "Kapatagan", "Lala", "Baroy"],
+    "Misamis Occidental": ["Oroquieta City", "Ozamiz City", "Tangub City", "Jimenez", "Calamba"],
+    "Misamis Oriental": ["Cagayan de Oro City", "Gingoog City", "Tagoloan", "Balingasag", "Villanueva"]
+  },
+  "Region XI (Davao Region)": {
+    "Davao de Oro": ["Nabunturan", "Compostela", "Monkayo", "Maco", "Pantukan"],
+    "Davao del Norte": ["Tagum City", "Panabo City", "Island Garden City of Samal", "Santo Tomas", "Kapalong"],
+    "Davao del Sur": ["Digos City", "Davao City", "Santa Cruz", "Bansalan", "Matanao"],
+    "Davao Occidental": ["Malita", "Jose Abad Santos", "Don Marcelino", "Santa Maria", "Sarangani"],
+    "Davao Oriental": ["Mati City", "Lupon", "Banaybanay", "Baganga", "Governor Generoso"]
+  },
+  "Region XII (SOCCSKSARGEN)": {
+    "Cotabato": ["Kidapawan City", "Midsayap", "Makilala", "M'lang", "Kabacan"],
+    "Sarangani": ["Alabel", "Glan", "Malapatan", "Maasim", "Kiamba"],
+    "South Cotabato": ["Koronadal City", "General Santos City", "Polomolok", "Tupi", "Surallah"],
+    "Sultan Kudarat": ["Isulan", "Tacurong City", "Lebak", "Kalamansig", "Esperanza"]
+  },
+  "Region XIII (Caraga)": {
+    "Agusan del Norte": ["Cabadbaran City", "Butuan City", "Buenavista", "Nasipit", "Carmen"],
+    "Agusan del Sur": ["Prosperidad", "Bayugan City", "San Francisco", "Trento", "Bunawan"],
+    "Dinagat Islands": ["San Jose", "Basilisa", "Cagdianao", "Libjo", "Loreto"],
+    "Surigao del Norte": ["Surigao City", "Dapa", "Placer", "Mainit", "Claver"],
+    "Surigao del Sur": ["Tandag City", "Bislig City", "Hinatuan", "Barobo", "Tagbina"]
+  },
+  "BARMM (Bangsamoro Autonomous Region in Muslim Mindanao)": {
+    "Basilan": ["Isabela City", "Lamitan City", "Maluso", "Sumisip", "Tuburan"],
+    "Lanao del Sur": ["Marawi City", "Malabang", "Wao", "Balabagan", "Saguiaran"],
+    "Maguindanao del Norte": ["Datu Odin Sinsuat", "Parang", "Sultan Kudarat", "Upi", "Datu Blah T. Sinsuat"],
+    "Maguindanao del Sur": ["Buluan", "Datu Paglas", "Shariff Aguak", "Ampatuan", "Mangudadatu"],
+    "Sulu": ["Jolo", "Indanan", "Patikul", "Talipao", "Luuk"],
+    "Tawi-Tawi": ["Bongao", "Panglima Sugala", "Sitangkai", "Mapun", "Simunul"]
+  }
+};
+
+const STANDARD_AGENCIES = [
+  "ASCOT - Aurora State College of Technology", "BAI - Bureau of Animal Industry", "BCP - Biotechnology Coalition of the Philippines", "BPI - Bureau of Plant Industry", "BPSU - Bataan Peninsula State University", "BSU - Benguet State University", "CLSU - Central Luzon State University", "DA-CAR - DA-Cordillera Administrative Region", "DA-RFO 1 - DA-Regional Field Office 1", "DA-RFO 2 - DA-Regional Field Office 2", "DA-RFO 3 - DA-Regional Field Office 3", "DA-RFO 4A - DA-Regional Field Office 4A", "DA-RFO 5 - DA-Regional Field Office 5", "DA-RFO 6", "DA-RFO 8", "DA-RFO 9", "DA-RFO 10 - DA-Regional Field Office 10", "DA-RFO 11 - DA-Regional Field Office 11", "IRRI - International Rice Research Institute", "NFRDI-FBC - National Fisheries Research and Development Institute - Fisheries Biotechnology Center", "PCC - Philippine Carabao Center", "PCC-LBC - Philippine Carabao Center - Livestock Biotech Center", "PhilRice - Philippine Rice Research Institute", "PhilRice-CBC - Philippine Rice Research Institute - Crop Biotech Center", "SEARCA", "UPLB - University of the Philippines Los Baños"
+];
+
+// --- DYNAMIC PI LEVEL 2 OPTIONS MAP ---
+const piLevel2OptionsMap = {
+  'Research and development activities completed': [
+    'Extension-related research activities completed',
+    'Irrigation-related research activities completed',
+    'Market-related research activities completed',
+    'Policy-related research activities completed',
+    'Postharvest-related research activities completed',
+    'Production-related research activities completed'
+  ],
+  'Research and development activities conducted': [
+    'Extension-related research activities conducted',
+    'Irrigation-related research activities conducted',
+    'Market-related research activities conducted',
+    'Policy-related research activities conducted',
+    'Postharvest-related research activities conducted',
+    'Production-related research activities conducted'
+  ],
+  'Research facilities established': ['Research facilities established'],
+  'Research facilities maintained': ['Research facilities maintained'],
+  'Research facilities upgraded': ['Research facilities upgraded'],
+  'Research facilities rehabilitated': ['Research facilities rehabilitated'],
+  'Intellectual Property Rights (IPR) application facilitated': ['Intellectual Property Rights (IPR) application facilitated'],
+  'Technologies commercialized': ['Technologies commercialized'],
+  'Technologies developed': ['Technologies developed'],
+  'Technologies supported for commercialization': ['Technologies supported for commercialization'],
+  'Technologies supported for development': ['Technologies supported for development']
+};
+
+// --- DYNAMIC PI LEVEL 3 OPTIONS MAP ---
+const piLevel3OptionsMap = {
+  'Extension-related research activities completed': [
+    'Continuing Extension-related R&D activities completed (DA)',
+    'Continuing Extension-related R&D activities completed (non-DA)',
+    'New Extension-related R&D activities completed (DA)',
+    'New Extension-related R&D activities completed (non-DA)'
+  ],
+  'Extension-related research activities conducted': [
+    'Continuing Extension-related R&D activities conducted (DA)',
+    'Continuing Extension-related R&D activities conducted (non-DA)',
+    'New Extension-related R&D activities conducted (DA)',
+    'New Extension-related R&D activities conducted (non-DA)'
+  ],
+  'Irrigation-related research activities completed': [
+    'Continuing Irrigation-related R&D activities completed (DA)',
+    'Continuing Irrigation-related R&D activities completed (non-DA)',
+    'New Irrigation-related R&D activities completed (DA)',
+    'New Irrigation-related R&D activities completed (non-DA)'
+  ],
+  'Irrigation-related research activities conducted': [
+    'Continuing Irrigation-related R&D activities conducted (DA)',
+    'Continuing Irrigation-related R&D activities conducted (non-DA)',
+    'New Irrigation-related R&D activities conducted (DA)',
+    'New Irrigation-related R&D activities conducted (non-DA)'
+  ],
+  'Market-related research activities completed': [
+    'Continuing Market-related R&D activities completed (DA)',
+    'Continuing Market-related R&D activities completed (non-DA)',
+    'New Market-related R&D activities completed (DA)',
+    'New Market-related R&D activities completed (non-DA)'
+  ],
+  'Market-related research activities conducted': [
+    'Continuing Market-related R&D activities conducted (DA)',
+    'Continuing Market-related R&D activities conducted (non-DA)',
+    'New Market-related R&D activities conducted (DA)',
+    'New Market-related R&D activities conducted (non-DA)'
+  ],
+  'Policy-related research activities completed': [
+    'Continuing Policy-related R&D activities completed (DA)',
+    'Continuing Policy-related R&D activities completed (non-DA)',
+    'New Policy-related R&D activities completed (DA)',
+    'New Policy-related R&D activities completed (non-DA)'
+  ],
+  'Policy-related research activities conducted': [
+    'Continuing Policy-related R&D activities conducted (DA)',
+    'Continuing Policy-related R&D activities conducted (non-DA)',
+    'New Policy-related R&D activities conducted (DA)',
+    'New Policy-related R&D activities conducted (non-DA)'
+  ],
+  'Postharvest-related research activities completed': [
+    'Continuing Postharvest-related R&D activities completed (DA)',
+    'Continuing Postharvest-related R&D activities completed (non-DA)',
+    'New Postharvest-related R&D activities completed (DA)',
+    'New Postharvest-related R&D activities completed (non-DA)'
+  ],
+  'Postharvest-related research activities conducted': [
+    'Continuing Postharvest-related R&D activities conducted (DA)',
+    'Continuing Postharvest-related R&D activities conducted (non-DA)',
+    'New Postharvest-related R&D activities conducted (DA)',
+    'New Postharvest-related R&D activities conducted (non-DA)'
+  ],
+  'Production-related research activities completed': [
+    'Continuing Production-related R&D activities completed (DA)',
+    'Continuing Production-related R&D activities completed (non-DA)',
+    'New Production-related R&D activities completed (DA)',
+    'New Production-related R&D activities completed (non-DA)'
+  ],
+  'Production-related research activities conducted': [
+    'Continuing Production-related R&D activities conducted (DA)',
+    'Continuing Production-related R&D activities conducted (non-DA)',
+    'New Production-related R&D activities conducted (DA)',
+    'New Production-related R&D activities conducted (non-DA)'
+  ],
+  'Research facilities established': ['Research facilities established'],
+  'Research facilities maintained': ['Research facilities maintained'],
+  'Research facilities upgraded': ['Research facilities upgraded'],
+  'Research facilities rehabilitated': ['Research facilities rehabilitated'],
+  'Intellectual Property Rights (IPR) application facilitated': ['Intellectual Property Rights (IPR) application facilitated'],
+  'Technologies commercialized': ['Technologies commercialized'],
+  'Technologies developed': ['Technologies developed'],
+  'Technologies supported for commercialization': ['Technologies supported for commercialization'],
+  'Technologies supported for development': ['Technologies supported for development']
+};
+
+// --- UTILITIES ---
+
+const formatPHP = (value) => {
+  return new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP', maximumFractionDigits: 0 }).format(value);
+};
+
+const formatShortPHP = (value) => {
+  if (value >= 1000000) return `₱${(value / 1000000).toFixed(1)}M`;
+  if (value >= 1000) return `₱${(value / 1000).toFixed(1)}K`;
+  return `₱${value}`;
+};
+
+const formatPercent = (value) => {
+  return new Intl.NumberFormat('en-US', { style: 'percent', minimumFractionDigits: 1 }).format(value);
+};
+
+const formatStrategy = (strategyCode) => {
+  const map = {
+    'ITD': 'Innovative Technology Development (ITD)',
+    'SAT': 'Scaling of Agricultural Technology (SAT)',
+    'ID': 'Institutional Development (ID)',
+    'PR': 'Policy Research (PR)'
+  };
+  return map[strategyCode] || strategyCode || 'Not specified';
+};
+
+const generateProjectId = (programName, currentRecords) => {
+  const prefixMap = {
+    'AFMA-BAR': 'AFMA', 'AFMA-Biotech': 'BIO', 'Rice (NRP)': 'NRP', 'Corn (NCP)': 'NCP', 'HVCDP': 'HV', 'Livestock (NLP)': 'NLP', 'Organic (NOAP)': 'NOAP'
+  };
+  const prefix = prefixMap[programName] || 'PROJ';
+  const existingIds = currentRecords.map(r => r.id).filter(id => id && id.startsWith(prefix + '-'));
+  let maxNum = 0;
+  existingIds.forEach(id => {
+    const numPart = id.split('-')[1];
+    if (numPart && !isNaN(parseInt(numPart, 10))) maxNum = Math.max(maxNum, parseInt(numPart, 10));
+  });
+  return `${prefix}-${(maxNum + 1).toString().padStart(2, '0')}`;
+};
+
+// --- COMPONENTS ---
+
+const MetricCard = ({ title, value, icon: Icon, colorClass, subtitle }) => (
+  <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-6 flex items-start space-x-4">
+    <div className={`p-3 rounded-lg ${colorClass} bg-opacity-10`}>
+      <Icon className={`w-6 h-6 ${colorClass.replace('bg-', 'text-').replace('-10', '')}`} />
+    </div>
+    <div>
+      <p className="text-sm font-medium text-slate-500">{title}</p>
+      <h3 className="text-2xl font-bold text-slate-800 mt-1">{value}</h3>
+      {subtitle && <p className="text-xs text-slate-400 mt-1">{subtitle}</p>}
+    </div>
+  </div>
+);
+
+const ProgressBar = ({ percentage, colorClass = "bg-emerald-500" }) => (
+  <div className="w-full bg-slate-100 rounded-full h-2.5 mt-2">
+    <div className={`${colorClass} h-2.5 rounded-full transition-all duration-500`} style={{ width: `${percentage}%` }}></div>
+  </div>
+);
+
+// --- VIEWS ---
+
+const DashboardView = ({ projects }) => {
+  const maxBudget = Math.max(...PROGRAM_BUDGETS.map(p => p.budget));
+
+  const quarterlyData = useMemo(() => {
+    const data = {
+      'Q1': { total: 0, disbursed: 0, programs: {} },
+      'Q2': { total: 0, disbursed: 0, programs: {} },
+      'Q3': { total: 0, disbursed: 0, programs: {} },
+      'Q4': { total: 0, disbursed: 0, programs: {} },
+    };
+    if (projects && projects.length > 0) {
+      projects.forEach(p => {
+        const q = p.quarter || 'Q1';
+        if (data[q]) {
+          const amt = Number(p.amount) || 0;
+          const disb = Number(p.disbursed) || 0;
+          const prog = p.program || 'Unspecified';
+
+          data[q].total += amt;
+          data[q].disbursed += disb;
+
+          if (!data[q].programs[prog]) {
+            data[q].programs[prog] = { total: 0, disbursed: 0 };
+          }
+          data[q].programs[prog].total += amt;
+          data[q].programs[prog].disbursed += disb;
+        }
+      });
+    }
+    return data;
+  }, [projects]);
+
+  return (
+    <div className="space-y-6 animate-in fade-in duration-500">
+      <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-6">
+        <MetricCard title="FY2026 Total Budget (GAA)" value={formatPHP(FINANCIAL_SUMMARY.totalBudget)} icon={Wallet} colorClass="bg-blue-600" />
+        <MetricCard title="Total Obligated" value={formatPHP(FINANCIAL_SUMMARY.obligated)} subtitle={`${formatPercent(FINANCIAL_SUMMARY.obligated / FINANCIAL_SUMMARY.totalBudget)} of Total Budget`} icon={Activity} colorClass="bg-amber-500" />
+        <MetricCard title="Total Disbursed" value={formatPHP(FINANCIAL_SUMMARY.disbursed)} subtitle={`${formatPercent(FINANCIAL_SUMMARY.disbursed / FINANCIAL_SUMMARY.obligated)} of Obligated`} icon={CheckCircle2} colorClass="bg-emerald-500" />
+        <MetricCard title="Active Projects" value={FINANCIAL_SUMMARY.projectsCount} subtitle="Across all regions" icon={Target} colorClass="bg-indigo-500" />
+      </div>
+
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+        <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-6">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-lg font-bold text-slate-800">Budget Allocation by Program</h3>
+            <BarChart3 className="w-5 h-5 text-slate-400" />
+          </div>
+          <div className="space-y-5">
+            {PROGRAM_BUDGETS.sort((a,b) => b.budget - a.budget).map((program) => (
+              <div key={program.name}>
+                <div className="flex justify-between text-sm mb-1">
+                  <span className="font-medium text-slate-700">{program.name}</span>
+                  <span className="text-slate-500">{formatPHP(program.budget)}</span>
+                </div>
+                <div className="w-full bg-slate-100 rounded-full h-3">
+                  <div className={`${program.color} h-3 rounded-full`} style={{ width: `${(program.budget / maxBudget) * 100}%` }}></div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+
+        <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-6">
+          <div className="flex items-center justify-between mb-6">
+            <h3 className="text-lg font-bold text-slate-800">Recent Priority Projects</h3>
+            <FolderKanban className="w-5 h-5 text-slate-400" />
+          </div>
+          <div className="space-y-4">
+            {PROJECTS_DATA.slice(0, 5).map(project => (
+              <div key={project.id} className="flex items-start p-3 hover:bg-slate-50 rounded-lg transition-colors border border-transparent hover:border-slate-100">
+                <div className="bg-blue-50 text-blue-600 rounded-md px-2 py-1 text-xs font-bold mr-4 shrink-0">
+                  {project.quarter}
+                </div>
+                <div className="flex-1 min-w-0">
+                  <p className="text-sm font-semibold text-slate-800 truncate">{project.title}</p>
+                  <div className="flex items-center text-xs text-slate-500 mt-1 space-x-3">
+                    <span>{project.program}</span>
+                    <span>•</span>
+                    <span className="truncate">{project.agency}</span>
+                  </div>
+                </div>
+                <div className="text-right shrink-0 ml-4">
+                  <p className="text-sm font-bold text-slate-700">{formatPHP(project.amount)}</p>
+                  <span className={`inline-block px-2 py-0.5 rounded-full text-[10px] font-medium mt-1 ${
+                    project.status === 'Funded' || project.status === 'Fully Disbursed' ? 'bg-emerald-100 text-emerald-700' :
+                    project.status === 'Partial' ? 'bg-amber-100 text-amber-700' :
+                    'bg-slate-100 text-slate-600'
+                  }`}>
+                    {project.status}
+                  </span>
+                </div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </div>
+
+      <div className="bg-white rounded-xl shadow-sm border border-slate-100 p-6">
+        <div className="flex items-center justify-between mb-6">
+          <h3 className="text-lg font-bold text-slate-800">Quarterly Budget Disbursement</h3>
+          <CalendarClock className="w-5 h-5 text-slate-400" />
+        </div>
+        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-4 gap-6">
+          {['Q1', 'Q2', 'Q3', 'Q4'].map(q => {
+            const { total, disbursed, programs } = quarterlyData[q];
+            const remaining = total - disbursed;
+            const percentDisbursed = total > 0 ? (disbursed / total) * 100 : 0;
+            
+            return (
+              <div key={q} className="border border-slate-200 rounded-xl p-5 bg-slate-50 relative flex flex-col h-full shadow-sm">
+                <div className="flex justify-between items-center mb-3 shrink-0">
+                  <h4 className="font-black text-slate-800 text-lg">{q}</h4>
+                  <span className={`text-xs font-bold px-2 py-1 rounded-full ${percentDisbursed >= 100 ? 'bg-emerald-100 text-emerald-700' : percentDisbursed > 0 ? 'bg-blue-100 text-blue-700' : 'bg-slate-200 text-slate-600'}`}>
+                    {total > 0 ? `${percentDisbursed.toFixed(1)}%` : '0%'}
+                  </span>
+                </div>
+                <div className="w-full bg-slate-200 rounded-full h-2 mb-4 overflow-hidden flex shrink-0">
+                  <div className="bg-emerald-500 h-full transition-all duration-1000" style={{ width: `${Math.min(percentDisbursed, 100)}%` }}></div>
+                </div>
+                <div className="space-y-2 text-sm shrink-0">
+                  <div className="flex justify-between">
+                    <span className="text-slate-500 font-medium">Total Budget</span>
+                    <span className="font-bold text-slate-800">{formatPHP(total)}</span>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-500 font-medium">Disbursed</span>
+                    <span className="font-bold text-emerald-600">{formatPHP(disbursed)}</span>
+                  </div>
+                  <div className="flex justify-between pt-2 border-t border-slate-200">
+                    <span className="text-slate-600 font-bold">Remaining</span>
+                    <span className="font-black text-amber-600">{formatPHP(remaining)}</span>
+                  </div>
+                </div>
+
+                {/* Program Breakdown */}
+                <div className="mt-5 pt-4 border-t border-slate-200 flex-1 flex flex-col min-h-[150px]">
+                  <h5 className="text-[10px] uppercase font-bold text-slate-400 mb-3 tracking-wider">Breakdown per Program</h5>
+                  <div className="space-y-4 overflow-y-auto pr-1">
+                    {Object.keys(programs).length > 0 ? (
+                      Object.entries(programs)
+                        .sort((a,b) => b[1].total - a[1].total)
+                        .map(([progName, vals]) => {
+                         const pDisb = vals.total > 0 ? (vals.disbursed / vals.total) * 100 : 0;
+                         const pRem = vals.total - vals.disbursed;
+                         return (
+                           <div key={progName} className="text-xs">
+                             <div className="flex justify-between mb-1.5 items-end">
+                               <span className="font-bold text-slate-700 truncate pr-2" title={progName}>{progName}</span>
+                               <div className="text-right leading-tight">
+                                  <span className="text-blue-600 font-bold">{formatShortPHP(vals.disbursed)}</span>
+                                  <span className="text-slate-400 text-[9px] mx-1">/</span>
+                                  <span className="text-slate-600 font-medium">{formatShortPHP(vals.total)}</span>
+                               </div>
+                             </div>
+                             <div className="w-full bg-slate-200 rounded-full h-1.5 overflow-hidden mb-1">
+                                <div className="bg-blue-500 h-full transition-all duration-1000" style={{ width: `${Math.min(pDisb, 100)}%` }}></div>
+                             </div>
+                             <div className="text-[9px] text-slate-400 text-right font-medium">
+                               Rem: <span className="text-amber-600">{formatShortPHP(pRem)}</span>
+                             </div>
+                           </div>
+                         )
+                      })
+                    ) : (
+                      <p className="text-xs text-slate-400 italic">No projects recorded.</p>
+                    )}
+                  </div>
+                </div>
+              </div>
+            )
+          })}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const ProjectsView = ({ projects, appUser }) => {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [filterProgram, setFilterProgram] = useState('All');
+  const [filterYear, setFilterYear] = useState('All');
+  const [showForm, setShowForm] = useState(false);
+  
+  const canManageProjects = appUser?.role === 'admin' || appUser?.role === 'focal';
+
+  const [isEditing, setIsEditing] = useState(false);
+  const [editingId, setEditingId] = useState(null);
+  const [pendingEditData, setPendingEditData] = useState(null); 
+
+  const [updateModalOpen, setUpdateModalOpen] = useState(false);
+  const [activeProject, setActiveProject] = useState(null);
+  const [mneFormData, setMneFormData] = useState({});
+
+  const [changeModalOpen, setChangeModalOpen] = useState(false);
+  const [changeRequestText, setChangeRequestText] = useState('');
+  const [changeRequestFile, setChangeRequestFile] = useState('');
+
+  const [detailsModalOpen, setDetailsModalOpen] = useState(false);
+  const [selectedProjectDetails, setSelectedProjectDetails] = useState(null);
+
+  const [projectToDelete, setProjectToDelete] = useState(null);
+
+  const existingAgencies = useMemo(() => {
+    const allAgencies = new Set([
+      ...STANDARD_AGENCIES,
+      ...projects.map(p => p.agency).filter(a => a && a !== 'Other' && !STANDARD_AGENCIES.includes(a))
+    ]);
+    return Array.from(allAgencies).sort();
+  }, [projects]);
+  
+  const defaultFormData = {
+    title: '', agency: '', otherAgency: '', proponent: '', emailAddress: '', contactNumber: '',
+    program: 'AFMA-BAR', amount: '', disbursed: '', liquidationStatus: 'Pending',
+    region: '', province: '', municipality: '', barangay: '', projectSites: '', areaCovered: '',
+    quarter: 'Q1', targetMonth: '', year: '2026', startDate: '', completionDate: '',
+    status: 'Proposed', physicalTargets: '1', strategy: 'Innovative Technology Development (ITD)', daStrategy: '', kra: '',
+    commodityCluster: '', specificCommodity: '',
+    piLevel1: '', piLevel2: '', piLevel3: '',
+    description: '', generalObjectives: '', specificObjectives: '', expectedOutput: '', potentialImpact: '',
+    technology: '', technologyDescription: '', beneficiaries: '',
+    ppan: 'No', pip: 'No', gadAlignment: 'No',
+    ccTypologyType: '', ccStrategicPriority: '', ccInstrument: '', ccTypologyCode: '',
+    mne: {}
+  };
+
+  const [formData, setFormData] = useState(defaultFormData);
+
+  const handleInputChange = (e) => {
+    const { name, value } = e.target;
+    if (name === 'piLevel1') {
+      setFormData(prev => ({ ...prev, piLevel1: value, piLevel2: '', piLevel3: '' }));
+    } else if (name === 'piLevel2') {
+      setFormData(prev => ({ ...prev, piLevel2: value, piLevel3: '' }));
+    } else {
+      setFormData(prev => ({ ...prev, [name]: value }));
+    }
+  };
+
+  const handleLocationChange = (e) => {
+    const { name, value } = e.target;
+    if (name === 'region') setFormData(prev => ({ ...prev, region: value, province: '', municipality: '' }));
+    else if (name === 'province') setFormData(prev => ({ ...prev, province: value, municipality: '' }));
+    else setFormData(prev => ({ ...prev, [name]: value }));
+  };
+
+  const toggleForm = () => {
+    if (showForm) {
+      setShowForm(false);
+      setIsEditing(false);
+      setEditingId(null);
+      setPendingEditData(null);
+      setFormData(defaultFormData);
+    } else {
+      setShowForm(true);
+    }
+  };
+
+  const handleEditClick = (project) => {
+    setFormData({ ...defaultFormData, ...project, strategy: formatStrategy(project.strategy) });
+    setIsEditing(true);
+    setEditingId(project.id);
+    setShowForm(true);
+    setDetailsModalOpen(false);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const finalAgency = formData.agency === 'Other' ? formData.otherAgency : formData.agency;
+    const finalId = isEditing ? editingId : generateProjectId(formData.program, projects);
+    
+    const projectData = {
+      ...formData,
+      id: finalId,
+      agency: finalAgency,
+      amount: Number(formData.amount) || 0,
+      disbursed: Number(formData.disbursed) || 0
+    };
+    
+    if (isEditing && appUser.role === 'focal') {
+      setPendingEditData(projectData);
+      setActiveProject(projects.find(p => p.id === finalId));
+      setChangeRequestText('');
+      setChangeRequestFile('');
+      setChangeModalOpen(true);
+    } else {
+      setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'projects', projectData.id), projectData);
+      setShowForm(false);
+      setIsEditing(false);
+      setEditingId(null);
+      setPendingEditData(null);
+      setFormData(defaultFormData);
+    }
+  };
+
+  const handleTitleClick = (project) => {
+    setSelectedProjectDetails(project);
+    setDetailsModalOpen(true);
+  };
+
+  const handleUpdateClick = (project) => {
+    setActiveProject(project);
+    setMneFormData({
+      monitoringReport: project.mne?.monitoringReport || 'Pending',
+      monitoringReportFile: project.mne?.monitoringReportFile || '',
+      progressReview: project.mne?.progressReview || '',
+      completionReview: project.mne?.completionReview || '',
+      terminalReport: project.mne?.terminalReport || 'Pending',
+      terminalReportFile: project.mne?.terminalReportFile || '',
+      financialReport: project.mne?.financialReport || 'Pending',
+      financialReportFile: project.mne?.financialReportFile || '',
+      projectImages: project.mne?.projectImages || false,
+      projectImagesFile: project.mne?.projectImagesFile || '',
+      projectSignages: project.mne?.projectSignages || false,
+      projectSignagesFile: project.mne?.projectSignagesFile || '',
+    });
+    setUpdateModalOpen(true);
+  };
+
+  const handleMneChange = (e) => {
+    const { name, value, type, checked } = e.target;
+    setMneFormData(prev => ({ ...prev, [name]: type === 'checkbox' ? checked : value }));
+  };
+
+  const handleFileUpload = (e) => {
+    const { name, files } = e.target;
+    if (files && files.length > 0) setMneFormData(prev => ({ ...prev, [name]: files[0].name }));
+  };
+
+  const submitMneUpdate = (e) => {
+    e.preventDefault();
+    const updatedProject = { ...activeProject, mne: mneFormData };
+    setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'projects', updatedProject.id), updatedProject);
+    setUpdateModalOpen(false);
+    setActiveProject(null);
+  };
+
+  const handleRequestChangeClick = (project) => {
+    setActiveProject(project);
+    setPendingEditData(null); 
+    setChangeRequestText('');
+    setChangeRequestFile('');
+    setChangeModalOpen(true);
+  };
+
+  const closeChangeModal = () => {
+    setChangeModalOpen(false);
+    setPendingEditData(null);
+  };
+
+  const handleChangeRequestFileUpload = (e) => {
+    const { files } = e.target;
+    if (files && files.length > 0) {
+      setChangeRequestFile(files[0].name);
+    }
+  };
+
+  const submitChangeRequest = (e) => {
+    e.preventDefault();
+    const existingRequests = activeProject.changeRequests || [];
+    
+    const newRequest = { 
+      id: Date.now().toString(), 
+      date: new Date().toISOString().split('T')[0], 
+      requestedBy: appUser.username, 
+      reason: changeRequestText, 
+      attachedFile: changeRequestFile, 
+      status: 'Pending Review' 
+    };
+
+    if (pendingEditData) {
+      newRequest.proposedChanges = pendingEditData;
+      newRequest.type = 'Edit Project Data';
+    } else {
+      newRequest.type = 'General Change Request';
+    }
+
+    const updatedProject = {
+      ...activeProject,
+      changeRequests: [...existingRequests, newRequest]
+    };
+    
+    setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'projects', updatedProject.id), updatedProject);
+    setChangeModalOpen(false);
+    setActiveProject(null);
+    setPendingEditData(null);
+    
+    if (isEditing) {
+      setShowForm(false);
+      setIsEditing(false);
+      setEditingId(null);
+      setFormData(defaultFormData);
+    }
+  };
+
+  const handleApproveRequest = (project, reqId) => {
+    const req = project.changeRequests.find(r => r.id === reqId);
+    if (!req) return;
+
+    let updatedProject = { ...project };
+    
+    if (req.proposedChanges) {
+       updatedProject = { ...updatedProject, ...req.proposedChanges };
+    }
+    
+    updatedProject.changeRequests = updatedProject.changeRequests.map(r => 
+       r.id === reqId ? { ...r, status: 'Approved', approvedBy: appUser.username, approvedDate: new Date().toISOString().split('T')[0] } : r
+    );
+
+    setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'projects', updatedProject.id), updatedProject);
+    setSelectedProjectDetails(updatedProject); 
+  };
+
+  const handleRejectRequest = (project, reqId) => {
+    const updatedProject = { ...project };
+    updatedProject.changeRequests = updatedProject.changeRequests.map(r => 
+       r.id === reqId ? { ...r, status: 'Rejected', rejectedBy: appUser.username, rejectedDate: new Date().toISOString().split('T')[0] } : r
+    );
+    setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'projects', updatedProject.id), updatedProject);
+    setSelectedProjectDetails(updatedProject);
+  };
+
+  const confirmDeleteProject = (project) => {
+    setProjectToDelete(project);
+  };
+
+  const executeDeleteProject = () => {
+    if (projectToDelete) {
+      deleteDoc(doc(db, 'artifacts', appId, 'public', 'data', 'projects', projectToDelete.id));
+      setProjectToDelete(null);
+    }
+  };
+
+  const filteredProjects = useMemo(() => {
+    return projects.filter(p => {
+      const matchesSearch = p.title.toLowerCase().includes(searchTerm.toLowerCase()) || 
+                            (p.agency || '').toLowerCase().includes(searchTerm.toLowerCase()) ||
+                            (p.id || '').toLowerCase().includes(searchTerm.toLowerCase());
+      const matchesProgram = filterProgram === 'All' || p.program === filterProgram;
+      const matchesYear = filterYear === 'All' || (p.year || '2026') === filterYear;
+      return matchesSearch && matchesProgram && matchesYear;
+    }).sort((a, b) => parseInt(a.year || '2026') - parseInt(b.year || '2026'));
+  }, [searchTerm, filterProgram, filterYear, projects]);
+
+  const uniqueYears = Array.from(new Set(projects.map(p => p.year || '2026'))).sort();
+
+  return (
+    <div className="bg-white rounded-xl shadow-sm border border-slate-100 flex flex-col h-full animate-in fade-in duration-500">
+      <div className="p-6 border-b border-slate-100">
+        <div className="flex flex-col md:flex-row md:items-center justify-between mb-4 gap-4">
+          <h2 className="text-xl font-bold text-slate-800">R4D Programs & Projects Database</h2>
+          {canManageProjects && (
+            <button onClick={toggleForm} className="flex items-center space-x-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors text-sm font-medium">
+              {showForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}
+              <span>{showForm ? 'Cancel Encoding' : 'Encode Project Details'}</span>
+            </button>
+          )}
+        </div>
+
+        {showForm && (
+          <div className="mb-6 p-5 bg-slate-50 rounded-xl border border-slate-200 animate-in slide-in-from-top-4 duration-300 shadow-inner">
+            <div className="flex justify-between items-center mb-4">
+              <h3 className="text-lg font-bold text-blue-900">{isEditing ? 'Edit Project Details' : 'Encode New BED Details'}</h3>
+              <span className="text-xs text-slate-500 bg-white px-3 py-1 rounded-full border border-slate-200 shadow-sm">Based on BED 1, 2 & 3 Data</span>
+            </div>
+            
+            <form onSubmit={handleSubmit} className="overflow-y-auto max-h-[65vh] p-2 space-y-6">
+              
+              {/* SECTION 1 */}
+              <div className="bg-white p-4 rounded-lg border border-blue-100 shadow-sm">
+                <h4 className="text-sm font-bold text-blue-800 border-b border-blue-100 pb-2 mb-4 uppercase tracking-wider">1. Project Profile & Implementer</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Project ID / Code</label>
+                    <input disabled value={isEditing ? editingId : "Auto-generated"} type="text" className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm bg-slate-100 text-slate-400 cursor-not-allowed font-medium" />
+                  </div>
+                  <div className="col-span-1 lg:col-span-3">
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Project Title *</label>
+                    <input required name="title" value={formData.title} onChange={handleInputChange} type="text" className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500" placeholder="Original Project Title..." />
+                  </div>
+                  <div className="col-span-1 lg:col-span-2">
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Implementing Agency *</label>
+                    <select required name="agency" value={formData.agency} onChange={handleInputChange} className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 bg-white">
+                      <option value="">Select Implementing Agency...</option>
+                      {existingAgencies.map(agency => <option key={agency} value={agency}>{agency}</option>)}
+                      <option value="Other">Other (Please specify)</option>
+                    </select>
+                    {formData.agency === 'Other' && (
+                      <input required name="otherAgency" value={formData.otherAgency} onChange={handleInputChange} type="text" className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-2 focus:ring-blue-500 mt-2 animate-in fade-in" placeholder="Please specify agency name..." />
+                    )}
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Proponent / Project Leader</label>
+                    <input name="proponent" value={formData.proponent} onChange={handleInputChange} type="text" className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:ring-2 focus:ring-blue-500" placeholder="Name..." />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Contact / Email</label>
+                    <input name="emailAddress" value={formData.emailAddress} onChange={handleInputChange} type="text" className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:ring-2 focus:ring-blue-500" placeholder="Email / Number..." />
+                  </div>
+                </div>
+              </div>
+
+              {/* SECTION 2 */}
+              <div className="bg-white p-4 rounded-lg border border-emerald-100 shadow-sm">
+                <h4 className="text-sm font-bold text-emerald-800 border-b border-emerald-100 pb-2 mb-4 uppercase tracking-wider">2. Financials & Schedule (BED 1 & 3)</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div>
+                    <label className="block text-[11px] font-bold text-emerald-700 mb-1">Target Year *</label>
+                    <select name="year" value={formData.year} onChange={handleInputChange} className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-2 focus:ring-emerald-500 bg-white">
+                      <option value="2026">2026 (Current)</option><option value="2027">2027 (Pipeline)</option><option value="2028">2028 (Pipeline)</option><option value="2029">2029 (Pipeline)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-emerald-700 mb-1">Target Quarter *</label>
+                    <select name="quarter" value={formData.quarter} onChange={handleInputChange} className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-2 focus:ring-emerald-500 bg-white">
+                      <option value="Q1">Quarter 1</option><option value="Q2">Quarter 2</option><option value="Q3">Quarter 3</option><option value="Q4">Quarter 4</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-emerald-700 mb-1">Total Amount (PHP) *</label>
+                    <input required name="amount" value={formData.amount} onChange={handleInputChange} type="number" step="0.01" className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-2 focus:ring-emerald-500" placeholder="0.00" />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-emerald-700 mb-1">Funding Status *</label>
+                    <select name="status" value={formData.status} onChange={handleInputChange} className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-2 focus:ring-emerald-500 bg-white">
+                      <option value="Proposed">Proposed (Pipeline)</option><option value="Pipeline">Pipeline (Current Year)</option><option value="Funded">Funded</option><option value="Partial">Partial</option><option value="Fully Disbursed">Fully Disbursed</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Target Month</label>
+                    <input name="targetMonth" value={formData.targetMonth} onChange={handleInputChange} type="month" className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:ring-2 focus:ring-emerald-500" />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Start Date (NTP)</label>
+                    <input name="startDate" value={formData.startDate} onChange={handleInputChange} type="date" className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:ring-2 focus:ring-emerald-500" />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Target Completion</label>
+                    <input name="completionDate" value={formData.completionDate} onChange={handleInputChange} type="date" className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:ring-2 focus:ring-emerald-500" />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Amount Disbursed</label>
+                    <input name="disbursed" value={formData.disbursed} onChange={handleInputChange} type="number" step="0.01" className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:ring-2 focus:ring-emerald-500" placeholder="0.00" />
+                  </div>
+                </div>
+              </div>
+
+              {/* SECTION 3 */}
+              <div className="bg-white p-4 rounded-lg border border-purple-100 shadow-sm">
+                <h4 className="text-sm font-bold text-purple-800 border-b border-purple-100 pb-2 mb-4 uppercase tracking-wider">3. Performance Indicators (BED 2) & Strategy</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">Program *</label>
+                    <select name="program" value={formData.program} onChange={handleInputChange} className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-2 focus:ring-purple-500 bg-white">
+                      {PROGRAM_BUDGETS.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-slate-700 mb-1">BAR Strategy *</label>
+                    <select name="strategy" value={formData.strategy} onChange={handleInputChange} className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-2 focus:ring-purple-500 bg-white">
+                      <option value="Innovative Technology Development (ITD)">Innovative Technology Development (ITD)</option>
+                      <option value="Scaling of Agricultural Technology (SAT)">Scaling of Agricultural Technology (SAT)</option>
+                      <option value="Institutional Development (ID)">Institutional Development (ID)</option>
+                      <option value="Policy Research (PR)">Policy Research (PR)</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Commodity Cluster</label>
+                    <input name="commodityCluster" value={formData.commodityCluster} onChange={handleInputChange} type="text" className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:ring-2 focus:ring-purple-500" placeholder="e.g. Cereals..." />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-bold text-purple-700 mb-1">Physical Targets *</label>
+                    <input required name="physicalTargets" value={formData.physicalTargets} onChange={handleInputChange} type="number" className="w-full px-3 py-2 border border-slate-300 rounded-md text-sm focus:ring-2 focus:ring-purple-500" />
+                  </div>
+                  
+                  <div className="col-span-1 lg:col-span-2">
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">PI Level 1</label>
+                    <select name="piLevel1" value={formData.piLevel1} onChange={handleInputChange} className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:ring-2 focus:ring-purple-500 bg-white">
+                      <option value="">Select PI Level 1...</option>
+                      <option value="Research and development activities completed">Research and development activities completed</option>
+                      <option value="Research and development activities conducted">Research and development activities conducted</option>
+                      <option value="Research facilities established">Research facilities established</option>
+                      <option value="Research facilities maintained">Research facilities maintained</option>
+                      <option value="Research facilities upgraded">Research facilities upgraded</option>
+                      <option value="Research facilities rehabilitated">Research facilities rehabilitated</option>
+                      <option value="Intellectual Property Rights (IPR) application facilitated">Intellectual Property Rights (IPR) application facilitated</option>
+                      <option value="Technologies commercialized">Technologies commercialized</option>
+                      <option value="Technologies developed">Technologies developed</option>
+                      <option value="Technologies supported for commercialization">Technologies supported for commercialization</option>
+                      <option value="Technologies supported for development">Technologies supported for development</option>
+                    </select>
+                  </div>
+                  <div className="col-span-1 lg:col-span-2">
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">PI Level 2</label>
+                    <select 
+                      name="piLevel2" 
+                      value={formData.piLevel2} 
+                      onChange={handleInputChange} 
+                      disabled={!formData.piLevel1 || !(piLevel2OptionsMap[formData.piLevel1] || []).length}
+                      className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:ring-2 focus:ring-purple-500 bg-white disabled:bg-slate-100 disabled:text-slate-400"
+                    >
+                      <option value="">Select PI Level 2...</option>
+                      {(piLevel2OptionsMap[formData.piLevel1] || []).map(opt => (
+                        <option key={opt} value={opt}>{opt}</option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="col-span-1 lg:col-span-4">
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">PI Level 3</label>
+                    <select 
+                      name="piLevel3" 
+                      value={formData.piLevel3} 
+                      onChange={handleInputChange} 
+                      disabled={!formData.piLevel2 || !(piLevel3OptionsMap[formData.piLevel2] || []).length}
+                      className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:ring-2 focus:ring-purple-500 bg-white disabled:bg-slate-100 disabled:text-slate-400"
+                    >
+                      <option value="">Select PI Level 3...</option>
+                      {(piLevel3OptionsMap[formData.piLevel2] || []).map(opt => (
+                        <option key={opt} value={opt}>{opt}</option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* SECTION 4 */}
+              <div className="bg-white p-4 rounded-lg border border-amber-100 shadow-sm">
+                <h4 className="text-sm font-bold text-amber-800 border-b border-amber-100 pb-2 mb-4 uppercase tracking-wider">4. National Alignments & Typology</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">PPAN Alignment</label>
+                    <select name="ppan" value={formData.ppan} onChange={handleInputChange} className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm bg-white">
+                      <option value="No">No</option><option value="Yes">Yes</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">PIP Alignment</label>
+                    <select name="pip" value={formData.pip} onChange={handleInputChange} className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm bg-white">
+                      <option value="No">No</option><option value="Yes">Yes</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">GAD Alignment</label>
+                    <select name="gadAlignment" value={formData.gadAlignment} onChange={handleInputChange} className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm bg-white">
+                      <option value="No">No</option><option value="Yes">Yes</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">DA Strategy Link</label>
+                    <input name="daStrategy" value={formData.daStrategy} onChange={handleInputChange} type="text" className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:ring-2 focus:ring-amber-500" />
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Key Result Area</label>
+                    <select name="kra" value={formData.kra} onChange={handleInputChange} className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm focus:ring-2 focus:ring-amber-500 bg-white">
+                      <option value="">Select KRA...</option>
+                      <option value="Poverty reduction">Poverty reduction</option>
+                      <option value="Increased income">Increased income</option>
+                      <option value="Enhanced productivity">Enhanced productivity</option>
+                      <option value="Improved food security and proper nutrition">Improved food security and proper nutrition</option>
+                      <option value="Reduced import dependency/improved self-sufficiency">Reduced import dependency/improved self-sufficiency</option>
+                    </select>
+                  </div>
+                  <div className="col-span-1 lg:col-span-2">
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">CC Typology (Strategic Priority)</label>
+                    <select name="ccStrategicPriority" value={formData.ccStrategicPriority} onChange={handleInputChange} className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm bg-white">
+                      <option value="">Select Priority...</option>
+                      <option value="Food Security">Food Security</option><option value="Cross Cutting">Cross Cutting</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">CC Type</label>
+                    <select name="ccTypologyType" value={formData.ccTypologyType} onChange={handleInputChange} className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm bg-white">
+                      <option value="">Select Type...</option><option value="Adaptation">Adaptation</option><option value="Mitigation">Mitigation</option>
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">CC Instrument</label>
+                    <select name="ccInstrument" value={formData.ccInstrument} onChange={handleInputChange} className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm bg-white">
+                      <option value="">Select Inst...</option><option value="Policy and Governance">Policy and Governance</option><option value="Research and Development">Research and Development</option><option value="Action Delivery">Action Delivery</option>
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {/* SECTION 5 */}
+              <div className="bg-white p-4 rounded-lg border border-rose-100 shadow-sm">
+                <h4 className="text-sm font-bold text-rose-800 border-b border-rose-100 pb-2 mb-4 uppercase tracking-wider">5. Extended Framework & Location</h4>
+                <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+                  <div className="col-span-1 lg:col-span-2">
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Region</label>
+                    <select name="region" value={formData.region} onChange={handleLocationChange} className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm bg-white">
+                      <option value="">Select Region...</option>{Object.keys(PHILIPPINE_LOCATIONS).map(r => <option key={r} value={r}>{r}</option>)}
+                    </select>
+                  </div>
+                  <div className="col-span-1 lg:col-span-2">
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Province</label>
+                    <select name="province" value={formData.province} onChange={handleLocationChange} disabled={!formData.region} className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm bg-white disabled:bg-slate-100">
+                      <option value="">Select Province...</option>{formData.region && Object.keys(PHILIPPINE_LOCATIONS[formData.region] || {}).map(p => <option key={p} value={p}>{p}</option>)}
+                    </select>
+                  </div>
+                  <div className="col-span-1 lg:col-span-2">
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Municipality / City</label>
+                    <select name="municipality" value={formData.municipality} onChange={handleLocationChange} disabled={!formData.province} className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm bg-white disabled:bg-slate-100">
+                      <option value="">Select Municipality...</option>{formData.region && formData.province && (PHILIPPINE_LOCATIONS[formData.region][formData.province] || []).map(m => <option key={m} value={m}>{m}</option>)}
+                    </select>
+                  </div>
+                  <div className="col-span-1 lg:col-span-2">
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Barangay</label>
+                    <input name="barangay" value={formData.barangay} onChange={handleInputChange} type="text" className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm" placeholder="e.g. Brgy. San Juan" />
+                  </div>
+                  <div className="col-span-1 lg:col-span-2">
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Specific Project Sites</label>
+                    <input name="projectSites" value={formData.projectSites} onChange={handleInputChange} type="text" className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm" placeholder="e.g. Demo farm 1" />
+                  </div>
+                  <div className="col-span-1 lg:col-span-2">
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Area Covered (Hectares)</label>
+                    <input name="areaCovered" value={formData.areaCovered} onChange={handleInputChange} type="text" className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm" placeholder="e.g. 5 Hectares" />
+                  </div>
+                  
+                  <div className="col-span-1 lg:col-span-4">
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Project Description</label>
+                    <textarea name="description" value={formData.description} onChange={handleInputChange} rows="2" className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm"></textarea>
+                  </div>
+                  <div className="col-span-1 lg:col-span-2">
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">General Objectives</label>
+                    <textarea name="generalObjectives" value={formData.generalObjectives} onChange={handleInputChange} rows="2" className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm"></textarea>
+                  </div>
+                  <div className="col-span-1 lg:col-span-2">
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Specific Objectives</label>
+                    <textarea name="specificObjectives" value={formData.specificObjectives} onChange={handleInputChange} rows="2" className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm"></textarea>
+                  </div>
+                  <div className="col-span-1 lg:col-span-2">
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Expected Output</label>
+                    <textarea name="expectedOutput" value={formData.expectedOutput} onChange={handleInputChange} rows="2" className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm"></textarea>
+                  </div>
+                  <div className="col-span-1 lg:col-span-2">
+                    <label className="block text-[11px] font-medium text-slate-500 mb-1">Potential Impact</label>
+                    <textarea name="potentialImpact" value={formData.potentialImpact} onChange={handleInputChange} rows="2" className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm"></textarea>
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex justify-end pt-4">
+                <button type="submit" className="bg-blue-700 hover:bg-blue-800 text-white px-8 py-3 rounded-lg transition-colors text-sm font-bold shadow-lg flex items-center">
+                  <CheckCircle2 className="w-5 h-5 mr-2" /> {isEditing ? 'Update Project Details' : 'Save BED Details to Database'}
+                </button>
+              </div>
+            </form>
+          </div>
+        )}
+
+        {/* Modal for M&E */}
+        {updateModalOpen && activeProject && (
+          <div className="fixed inset-0 bg-slate-900 bg-opacity-60 z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
+            <div className="bg-white rounded-xl shadow-2xl w-full max-w-3xl overflow-hidden flex flex-col max-h-[90vh]">
+              <div className="p-5 bg-slate-800 text-white flex justify-between items-center">
+                <div>
+                  <h3 className="text-lg font-bold flex items-center"><FileCheck className="w-5 h-5 mr-2 text-emerald-400" /> Update Project M&E Requirements</h3>
+                  <p className="text-xs text-slate-300 mt-1">{activeProject.id} - {activeProject.title}</p>
+                </div>
+                <button onClick={() => setUpdateModalOpen(false)} className="text-slate-400 hover:text-white p-1"><X className="w-6 h-6" /></button>
+              </div>
+              <form onSubmit={submitMneUpdate} className="p-6 overflow-y-auto flex-1 bg-slate-50">
+                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                  <div className="space-y-4 bg-white p-4 rounded-lg border border-slate-200">
+                    <h4 className="text-sm font-bold text-blue-800 flex items-center border-b border-slate-100 pb-2"><FileText className="w-4 h-4 mr-2" /> Reports & Reviews</h4>
+                    <div><label className="block text-xs font-medium text-slate-500 mb-1">Progress Review Date</label><input type="date" name="progressReview" value={mneFormData.progressReview} onChange={handleMneChange} className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm" /></div>
+                    <div><label className="block text-xs font-medium text-slate-500 mb-1">Completion Review Date</label><input type="date" name="completionReview" value={mneFormData.completionReview} onChange={handleMneChange} className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm" /></div>
+                    <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+                      <label className="block text-xs font-medium text-slate-700 mb-1">Monitoring Report</label>
+                      <select name="monitoringReport" value={mneFormData.monitoringReport} onChange={handleMneChange} className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm bg-white mb-2">
+                        <option value="Pending">Pending</option><option value="Draft Submitted">Draft Submitted</option><option value="Accepted">Accepted & Finalized</option>
+                      </select>
+                      <div className="flex items-center space-x-2">
+                        <label className="cursor-pointer bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 py-1.5 px-3 rounded-md text-xs font-medium flex items-center shrink-0">
+                          <Upload className="w-3 h-3 mr-1" /> Upload File<input type="file" name="monitoringReportFile" onChange={handleFileUpload} className="hidden" accept=".pdf,.doc,.docx" />
+                        </label>
+                        {mneFormData.monitoringReportFile && <span className="text-xs text-blue-600 truncate bg-blue-50 px-2 py-1 rounded w-full"><Paperclip className="w-3 h-3 inline mr-1"/>{mneFormData.monitoringReportFile}</span>}
+                      </div>
+                    </div>
+                    <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+                      <label className="block text-xs font-medium text-slate-700 mb-1">Terminal Report</label>
+                      <select name="terminalReport" value={mneFormData.terminalReport} onChange={handleMneChange} className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm bg-white mb-2">
+                        <option value="Pending">Pending</option><option value="Draft Submitted">Draft Submitted</option><option value="Accepted">Accepted & Finalized</option>
+                      </select>
+                      <div className="flex items-center space-x-2">
+                        <label className="cursor-pointer bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 py-1.5 px-3 rounded-md text-xs font-medium flex items-center shrink-0">
+                          <Upload className="w-3 h-3 mr-1" /> Upload File<input type="file" name="terminalReportFile" onChange={handleFileUpload} className="hidden" accept=".pdf,.doc,.docx" />
+                        </label>
+                        {mneFormData.terminalReportFile && <span className="text-xs text-blue-600 truncate bg-blue-50 px-2 py-1 rounded w-full"><Paperclip className="w-3 h-3 inline mr-1"/>{mneFormData.terminalReportFile}</span>}
+                      </div>
+                    </div>
+                    <div className="p-3 bg-slate-50 rounded-lg border border-slate-100">
+                      <label className="block text-xs font-medium text-slate-700 mb-1">Financial Report (Audited)</label>
+                      <select name="financialReport" value={mneFormData.financialReport} onChange={handleMneChange} className="w-full px-3 py-2 border border-slate-200 rounded-md text-sm bg-white mb-2">
+                        <option value="Pending">Pending</option><option value="Submitted">Submitted (COA Received)</option><option value="Cleared">Cleared by Accounting</option>
+                      </select>
+                      <div className="flex items-center space-x-2">
+                        <label className="cursor-pointer bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 py-1.5 px-3 rounded-md text-xs font-medium flex items-center shrink-0">
+                          <Upload className="w-3 h-3 mr-1" /> Upload File<input type="file" name="financialReportFile" onChange={handleFileUpload} className="hidden" accept=".pdf,.xls,.xlsx" />
+                        </label>
+                        {mneFormData.financialReportFile && <span className="text-xs text-blue-600 truncate bg-blue-50 px-2 py-1 rounded w-full"><Paperclip className="w-3 h-3 inline mr-1"/>{mneFormData.financialReportFile}</span>}
+                      </div>
+                    </div>
+                  </div>
+                  <div className="space-y-4 bg-white p-4 rounded-lg border border-slate-200">
+                    <h4 className="text-sm font-bold text-purple-800 flex items-center border-b border-slate-100 pb-2"><ImageIcon className="w-4 h-4 mr-2" /> Visual & Site Requirements</h4>
+                    <div className="bg-slate-50 p-4 rounded-lg border border-slate-100 mt-2">
+                      <label className="flex items-start space-x-3 cursor-pointer">
+                        <input type="checkbox" name="projectImages" checked={mneFormData.projectImages} onChange={handleMneChange} className="mt-1 w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500" />
+                        <div>
+                          <span className="block text-sm font-bold text-slate-700">Project Images Uploaded</span>
+                          <span className="block text-xs text-slate-500 mt-1">High resolution photos of the project site are submitted.</span>
+                        </div>
+                      </label>
+                      <div className="ml-7 mt-3 flex items-center space-x-2">
+                        <label className="cursor-pointer bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 py-1.5 px-3 rounded-md text-xs font-medium flex items-center shrink-0">
+                          <Upload className="w-3 h-3 mr-1" /> Upload Images<input type="file" name="projectImagesFile" onChange={handleFileUpload} className="hidden" accept="image/*" multiple />
+                        </label>
+                        {mneFormData.projectImagesFile && <span className="text-xs text-blue-600 truncate bg-blue-50 px-2 py-1 rounded w-full"><Paperclip className="w-3 h-3 inline mr-1"/>{mneFormData.projectImagesFile}</span>}
+                      </div>
+                    </div>
+                    <div className="bg-slate-50 p-4 rounded-lg border border-slate-100">
+                      <label className="flex items-start space-x-3 cursor-pointer">
+                        <input type="checkbox" name="projectSignages" checked={mneFormData.projectSignages} onChange={handleMneChange} className="mt-1 w-4 h-4 text-blue-600 rounded border-gray-300 focus:ring-blue-500" />
+                        <div>
+                          <span className="block text-sm font-bold text-slate-700 flex items-center"><MapPin className="w-4 h-4 mr-1 text-slate-400"/> Project Signages Installed</span>
+                          <span className="block text-xs text-slate-500 mt-1">GPPA standard signages are physically installed at the project location/s.</span>
+                        </div>
+                      </label>
+                      <div className="ml-7 mt-3 flex items-center space-x-2">
+                        <label className="cursor-pointer bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 py-1.5 px-3 rounded-md text-xs font-medium flex items-center shrink-0">
+                          <Upload className="w-3 h-3 mr-1" /> Upload Signage Photo<input type="file" name="projectSignagesFile" onChange={handleFileUpload} className="hidden" accept="image/*" />
+                        </label>
+                        {mneFormData.projectSignagesFile && <span className="text-xs text-blue-600 truncate bg-blue-50 px-2 py-1 rounded w-full"><Paperclip className="w-3 h-3 inline mr-1"/>{mneFormData.projectSignagesFile}</span>}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+                <div className="flex justify-end mt-6 pt-4 border-t border-slate-200">
+                  <button type="button" onClick={() => setUpdateModalOpen(false)} className="px-4 py-2 text-sm font-medium text-slate-600 mr-4">Cancel</button>
+                  <button type="submit" className="bg-blue-600 hover:bg-blue-700 text-white px-6 py-2 rounded-lg text-sm font-bold flex items-center"><CheckCircle2 className="w-4 h-4 mr-2" /> Save M&E Updates</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Change Request Modal */}
+        {changeModalOpen && activeProject && (
+          <div className="fixed inset-0 bg-slate-900 bg-opacity-60 z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
+            <div className="bg-white rounded-xl shadow-2xl w-full max-w-lg overflow-hidden flex flex-col">
+              <div className="p-5 bg-amber-600 text-white flex justify-between items-center">
+                <div>
+                  <h3 className="text-lg font-bold flex items-center">
+                    <MessageSquarePlus className="w-5 h-5 mr-2" /> 
+                    {pendingEditData ? 'Submit Proposed Edits' : 'Request Project Change'}
+                  </h3>
+                  <p className="text-xs text-amber-100 mt-1">{activeProject.id} - {activeProject.title}</p>
+                </div>
+                <button onClick={closeChangeModal} className="text-amber-200 hover:text-white p-1"><X className="w-6 h-6" /></button>
+              </div>
+              <form onSubmit={submitChangeRequest} className="p-6 bg-slate-50">
+                {pendingEditData && (
+                  <div className="mb-4 bg-blue-50 border border-blue-200 p-3 rounded-lg text-sm text-blue-800">
+                    <Info className="w-4 h-4 inline mr-1" />
+                    Your edits have been temporarily saved. Please provide a reason to submit them to the Admin for approval.
+                  </div>
+                )}
+                <div className="mb-4">
+                  <label className="block text-sm font-bold text-slate-700 mb-2">
+                    {pendingEditData ? 'Reason for Proposed Edits' : 'Reason for Change / Requested Updates'}
+                  </label>
+                  <textarea required rows="4" className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-amber-500 bg-white" placeholder="Describe the requested changes here..." value={changeRequestText} onChange={(e) => setChangeRequestText(e.target.value)}></textarea>
+                </div>
+                <div className="mb-4">
+                  <label className="block text-sm font-bold text-slate-700 mb-2">Attach Request Form</label>
+                  <div className="flex items-center space-x-2">
+                    <label className="cursor-pointer bg-white hover:bg-slate-100 border border-slate-300 text-slate-700 py-2 px-4 rounded-lg text-sm font-medium transition-colors flex items-center shrink-0">
+                      <Upload className="w-4 h-4 mr-2" /> Upload File
+                      <input type="file" onChange={handleChangeRequestFileUpload} className="hidden" accept=".pdf,.doc,.docx" />
+                    </label>
+                    {changeRequestFile && (
+                      <span className="text-sm text-amber-700 truncate bg-amber-50 px-3 py-2 rounded-lg border border-amber-200 w-full flex items-center">
+                        <Paperclip className="w-4 h-4 mr-2 shrink-0"/>{changeRequestFile}
+                      </span>
+                    )}
+                  </div>
+                  <p className="text-xs text-slate-500 mt-2">Upload the signed official request form or supporting documents (PDF, DOCX).</p>
+                </div>
+                <div className="flex justify-end pt-4 border-t border-slate-200">
+                  <button type="button" onClick={closeChangeModal} className="px-4 py-2 text-sm font-medium text-slate-600 mr-4">Cancel</button>
+                  <button type="submit" className="bg-amber-600 hover:bg-amber-700 text-white px-6 py-2 rounded-lg text-sm font-bold flex items-center"><Send className="w-4 h-4 mr-2" /> Submit Request</button>
+                </div>
+              </form>
+            </div>
+          </div>
+        )}
+
+        {/* Project Details Modal */}
+        {detailsModalOpen && selectedProjectDetails && (
+          <div className="fixed inset-0 bg-slate-900 bg-opacity-60 z-50 flex items-center justify-center p-4 animate-in fade-in duration-200">
+            <div className="bg-white rounded-xl shadow-2xl w-full max-w-5xl overflow-hidden flex flex-col max-h-[95vh]">
+              <div className="p-5 bg-blue-700 text-white flex justify-between items-start">
+                <div className="pr-4">
+                  <div className="flex items-center space-x-3 mb-2">
+                    <span className="bg-blue-900 text-blue-100 text-xs font-bold px-2 py-1 rounded border border-blue-600">{selectedProjectDetails.id}</span>
+                    <span className="bg-slate-800 text-slate-200 text-xs font-bold px-2 py-1 rounded border border-slate-600">FY {selectedProjectDetails.year || '2026'}</span>
+                    <span className={`text-xs font-bold px-2 py-1 rounded ${['Funded', 'Fully Disbursed'].includes(selectedProjectDetails.status) ? 'bg-emerald-500' : selectedProjectDetails.status === 'Partial' ? 'bg-amber-500' : 'bg-slate-500'}`}>{selectedProjectDetails.status}</span>
+                  </div>
+                  <h3 className="text-xl font-bold leading-tight">{selectedProjectDetails.title}</h3>
+                </div>
+                <div className="flex items-center space-x-2">
+                  {canManageProjects && (
+                    <button onClick={() => handleEditClick(selectedProjectDetails)} className="bg-blue-600 hover:bg-blue-500 text-white px-3 py-1.5 rounded text-xs font-bold transition-colors flex items-center shadow-sm border border-blue-500">
+                      <Edit className="w-3 h-3 mr-1" /> Edit
+                    </button>
+                  )}
+                  <button onClick={() => setDetailsModalOpen(false)} className="text-blue-200 hover:text-white p-1.5 shrink-0 bg-blue-800 hover:bg-blue-900 transition-colors rounded-lg"><X className="w-5 h-5" /></button>
+                </div>
+              </div>
+              
+              <div className="p-6 overflow-y-auto flex-1 bg-slate-50 grid grid-cols-1 md:grid-cols-3 gap-6">
+                <div className="col-span-1 space-y-6">
+                  
+                  <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 border-b border-slate-100 pb-2 flex items-center"><Wallet className="w-4 h-4 mr-2"/> Financials & Schedule</h4>
+                    <div className="space-y-4">
+                      <div><p className="text-[10px] text-slate-500 uppercase font-semibold">Implementing Agency</p><p className="text-sm font-medium text-slate-800 mt-0.5">{selectedProjectDetails.agency || 'Not specified'}</p></div>
+                      <div><p className="text-[10px] text-slate-500 uppercase font-semibold">Program & Strategy</p><p className="text-sm font-medium text-slate-800 mt-0.5">{selectedProjectDetails.program} • {formatStrategy(selectedProjectDetails.strategy)}</p></div>
+                      <div className="grid grid-cols-2 gap-2">
+                        <div><p className="text-[10px] text-slate-500 uppercase font-semibold">Target Quarter</p><p className="text-sm font-medium text-slate-800 mt-0.5">{selectedProjectDetails.quarter} (FY {selectedProjectDetails.year || '2026'})</p></div>
+                        <div><p className="text-[10px] text-slate-500 uppercase font-semibold">Target Month</p><p className="text-sm font-medium text-slate-800 mt-0.5">{selectedProjectDetails.targetMonth || 'Not specified'}</p></div>
+                      </div>
+                      <div className="bg-blue-50 p-3 rounded-lg border border-blue-100">
+                        <p className="text-[10px] text-blue-600 uppercase font-bold">Total Budget Requirement</p>
+                        <p className="text-lg font-black text-blue-800 mt-0.5">{formatPHP(selectedProjectDetails.amount)}</p>
+                      </div>
+                      <div className="grid grid-cols-2 gap-2 mt-2 border-t border-slate-100 pt-3">
+                        <div>
+                          <p className="text-[10px] text-slate-500 uppercase font-semibold">Amount Disbursed</p>
+                          <p className="text-sm font-bold text-emerald-600 mt-0.5">{formatPHP(selectedProjectDetails.disbursed || 0)}</p>
+                        </div>
+                        <div>
+                          <p className="text-[10px] text-slate-500 uppercase font-semibold">Liquidation Status</p>
+                          <p className="text-sm font-bold text-slate-800 mt-0.5">{selectedProjectDetails.liquidationStatus || 'Pending'}</p>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 border-b border-slate-100 pb-2 flex items-center"><Globe className="w-4 h-4 mr-2"/> Alignments & Dates</h4>
+                    <div className="grid grid-cols-2 gap-4">
+                      <div><p className="text-[10px] text-slate-500 uppercase font-semibold">Start Date (NTP)</p><p className="text-sm font-bold text-slate-800 mt-0.5">{selectedProjectDetails.startDate || 'Not specified'}</p></div>
+                      <div><p className="text-[10px] text-slate-500 uppercase font-semibold">Target Completion</p><p className="text-sm font-bold text-slate-800 mt-0.5">{selectedProjectDetails.completionDate || 'Not specified'}</p></div>
+                      <div><p className="text-[10px] text-slate-500 uppercase font-semibold">DA Strategy</p><p className="text-sm font-bold text-slate-800 mt-0.5">{selectedProjectDetails.daStrategy || 'Not specified'}</p></div>
+                      <div><p className="text-[10px] text-slate-500 uppercase font-semibold">Key Result Area</p><p className="text-sm font-bold text-slate-800 mt-0.5">{selectedProjectDetails.kra || 'Not specified'}</p></div>
+                      <div><p className="text-[10px] text-slate-500 uppercase font-semibold">PPAN</p><p className="text-sm font-bold text-slate-800 mt-0.5">{selectedProjectDetails.ppan || 'No'}</p></div>
+                      <div><p className="text-[10px] text-slate-500 uppercase font-semibold">PIP</p><p className="text-sm font-bold text-slate-800 mt-0.5">{selectedProjectDetails.pip || 'No'}</p></div>
+                      <div><p className="text-[10px] text-slate-500 uppercase font-semibold">GAD</p><p className="text-sm font-bold text-slate-800 mt-0.5">{selectedProjectDetails.gadAlignment || 'No'}</p></div>
+                      <div className="col-span-2">
+                        <p className="text-[10px] text-slate-500 uppercase font-semibold">CC Typology</p>
+                        <p className="text-sm font-medium text-slate-800 mt-0.5">{selectedProjectDetails.ccTypologyType || 'None'} • {selectedProjectDetails.ccStrategicPriority || 'None'}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 border-b border-slate-100 pb-2 flex items-center"><Map className="w-4 h-4 mr-2"/> Site & Contact Info</h4>
+                    <div className="space-y-4">
+                      <div><p className="text-[10px] text-slate-500 uppercase font-semibold">Proponent</p><p className="text-sm font-medium text-slate-800 mt-0.5">{selectedProjectDetails.proponent || 'Not specified'}</p></div>
+                      <div><p className="text-[10px] text-slate-500 uppercase font-semibold">Contact</p><p className="text-sm font-medium text-slate-800 mt-0.5">{selectedProjectDetails.contact || selectedProjectDetails.emailAddress || 'Not specified'}</p></div>
+                      <div>
+                        <p className="text-[10px] text-slate-500 uppercase font-semibold">Specific Location</p>
+                        <p className="text-sm font-medium text-slate-800 mt-0.5">
+                          {[selectedProjectDetails.projectSites, selectedProjectDetails.barangay, selectedProjectDetails.municipality, selectedProjectDetails.province, selectedProjectDetails.region].filter(Boolean).join(', ') || 'Not specified'}
+                        </p>
+                      </div>
+                      <div><p className="text-[10px] text-slate-500 uppercase font-semibold">Area Covered</p><p className="text-sm font-medium text-slate-800 mt-0.5">{selectedProjectDetails.areaCovered || 'Not specified'}</p></div>
+                    </div>
+                  </div>
+                  
+                  {/* Display Change Requests if they exist */}
+                  {selectedProjectDetails.changeRequests && selectedProjectDetails.changeRequests.length > 0 && (
+                    <div className="bg-amber-50 p-5 rounded-xl border border-amber-200 shadow-sm">
+                      <h4 className="text-xs font-bold text-amber-700 uppercase tracking-wider mb-3 border-b border-amber-200 pb-2 flex items-center"><MessageSquarePlus className="w-4 h-4 mr-2"/> Change Requests</h4>
+                      <div className="space-y-3">
+                        {selectedProjectDetails.changeRequests.map(req => (
+                          <div key={req.id} className="bg-white p-3 rounded border border-amber-100 shadow-sm">
+                            <div className="flex justify-between items-start mb-1">
+                              <span className="text-[10px] font-bold text-amber-600">{req.date} • By: {req.requestedBy}</span>
+                              <span className={`text-[9px] px-1.5 py-0.5 rounded uppercase font-bold ${req.status === 'Approved' ? 'bg-emerald-100 text-emerald-800' : req.status === 'Rejected' ? 'bg-red-100 text-red-800' : 'bg-amber-100 text-amber-800'}`}>{req.status}</span>
+                            </div>
+                            {req.type === 'Edit Project Data' && (
+                               <span className="inline-block mb-1 text-[9px] font-bold bg-blue-100 text-blue-700 px-2 py-0.5 rounded">Data Edit Proposal</span>
+                            )}
+                            <p className="text-xs text-slate-700 leading-relaxed">{req.reason}</p>
+                            {req.attachedFile && (
+                              <div className="mt-2 flex items-center text-[10px] text-blue-600 bg-blue-50 px-2 py-1 rounded w-max border border-blue-100 font-medium">
+                                <Paperclip className="w-3 h-3 mr-1"/> {req.attachedFile}
+                              </div>
+                            )}
+                            
+                            {/* Admin Actions */}
+                            {appUser.role === 'admin' && req.status === 'Pending Review' && (
+                              <div className="mt-3 flex space-x-2 border-t border-amber-100 pt-2">
+                                 <button onClick={() => handleApproveRequest(selectedProjectDetails, req.id)} className="text-[10px] bg-emerald-500 hover:bg-emerald-600 text-white px-2 py-1 rounded font-bold transition-colors">Approve</button>
+                                 <button onClick={() => handleRejectRequest(selectedProjectDetails, req.id)} className="text-[10px] bg-red-500 hover:bg-red-600 text-white px-2 py-1 rounded font-bold transition-colors">Reject</button>
+                              </div>
+                            )}
+                            {/* Status Info */}
+                            {req.status !== 'Pending Review' && req.approvedBy && (
+                               <div className="mt-2 text-[9px] text-slate-500 border-t border-slate-100 pt-1">
+                                 Approved by {req.approvedBy} on {req.approvedDate}
+                               </div>
+                            )}
+                            {req.status !== 'Pending Review' && req.rejectedBy && (
+                               <div className="mt-2 text-[9px] text-slate-500 border-t border-slate-100 pt-1">
+                                 Rejected by {req.rejectedBy} on {req.rejectedDate}
+                               </div>
+                            )}
+                          </div>
+                        ))}
+                      </div>
+                    </div>
+                  )}
+
+                </div>
+
+                <div className="col-span-1 md:col-span-2 space-y-6">
+                  <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 border-b border-slate-100 pb-2 flex items-center"><BookOpen className="w-4 h-4 mr-2"/> Project Framework</h4>
+                    <div className="space-y-5">
+                      <div>
+                        <p className="text-xs text-blue-600 uppercase font-bold mb-1">Project Description</p>
+                        <p className="text-sm text-slate-700 leading-relaxed bg-slate-50 p-3 rounded-lg border border-slate-100 whitespace-pre-wrap">{selectedProjectDetails.description || 'No description provided.'}</p>
+                      </div>
+                      <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                        <div>
+                          <p className="text-xs text-emerald-600 uppercase font-bold mb-1">General Objectives</p>
+                          <p className="text-sm text-slate-700 leading-relaxed">{selectedProjectDetails.generalObjectives || 'Not specified.'}</p>
+                        </div>
+                        <div>
+                          <p className="text-xs text-emerald-600 uppercase font-bold mb-1">Specific Objectives</p>
+                          <p className="text-sm text-slate-700 leading-relaxed whitespace-pre-wrap">{selectedProjectDetails.specificObjectives || 'Not specified.'}</p>
+                        </div>
+                      </div>
+                      <div>
+                        <p className="text-xs text-indigo-600 uppercase font-bold mb-1">Expected Output</p>
+                        <p className="text-sm text-slate-700 leading-relaxed">{selectedProjectDetails.expectedOutput || 'Not specified.'}</p>
+                      </div>
+                      <div>
+                        <p className="text-xs text-rose-600 uppercase font-bold mb-1">Potential Impact</p>
+                        <p className="text-sm text-slate-700 leading-relaxed">{selectedProjectDetails.potentialImpact || 'Not specified.'}</p>
+                      </div>
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 border-b border-slate-100 pb-2 flex items-center"><Lightbulb className="w-4 h-4 mr-2"/> Technology & Indicators</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                      <div className="sm:col-span-2">
+                        <p className="text-xs text-amber-600 uppercase font-bold mb-1">Technology Developed/Supported</p>
+                        <p className="text-sm font-medium text-slate-800">{selectedProjectDetails.technology || 'Not specified'}</p>
+                        {selectedProjectDetails.technologyDescription && (
+                           <p className="text-sm text-slate-600 mt-2 bg-amber-50 p-3 rounded-lg border border-amber-100">{selectedProjectDetails.technologyDescription}</p>
+                        )}
+                      </div>
+                      <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 sm:col-span-2 grid grid-cols-1 sm:grid-cols-3 gap-4">
+                        <div><p className="text-[10px] text-slate-500 uppercase font-semibold">PI Level 1</p><p className="text-sm font-medium text-slate-800 mt-0.5">{selectedProjectDetails.piLevel1 || 'Not specified'}</p></div>
+                        <div><p className="text-[10px] text-slate-500 uppercase font-semibold">PI Level 2</p><p className="text-sm font-medium text-slate-800 mt-0.5">{selectedProjectDetails.piLevel2 || 'Not specified'}</p></div>
+                        <div><p className="text-[10px] text-slate-500 uppercase font-semibold">PI Level 3</p><p className="text-sm font-medium text-slate-800 mt-0.5">{selectedProjectDetails.piLevel3 || 'Not specified'}</p></div>
+                      </div>
+                      <div><p className="text-[10px] text-slate-500 uppercase font-semibold">Commodity Cluster</p><p className="text-sm font-medium text-slate-800 mt-0.5">{selectedProjectDetails.commodityCluster || 'Not specified'}</p></div>
+                      <div><p className="text-[10px] text-slate-500 uppercase font-semibold">Specific Commodity</p><p className="text-sm font-medium text-slate-800 mt-0.5">{selectedProjectDetails.specificCommodity || 'Not specified'}</p></div>
+                      <div className="sm:col-span-2"><p className="text-[10px] text-slate-500 uppercase font-semibold">Beneficiaries</p><p className="text-sm font-medium text-slate-800 mt-0.5">{selectedProjectDetails.beneficiaries || 'Not specified'}</p></div>
+                    </div>
+                  </div>
+
+                  <div className="bg-white p-5 rounded-xl border border-slate-200 shadow-sm">
+                    <h4 className="text-xs font-bold text-slate-400 uppercase tracking-wider mb-4 border-b border-slate-100 pb-2 flex items-center"><FileCheck className="w-4 h-4 mr-2"/> M&E Compliance Status</h4>
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+                      <div>
+                        <p className="text-[10px] text-slate-500 uppercase font-semibold">Monitoring Report</p>
+                        <p className={`text-sm font-bold mt-0.5 ${selectedProjectDetails.mne?.monitoringReport === 'Accepted' ? 'text-emerald-600' : selectedProjectDetails.mne?.monitoringReport === 'Draft Submitted' ? 'text-blue-600' : 'text-slate-500'}`}>
+                          {selectedProjectDetails.mne?.monitoringReport || 'Pending'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-slate-500 uppercase font-semibold">Terminal Report</p>
+                        <p className={`text-sm font-bold mt-0.5 ${selectedProjectDetails.mne?.terminalReport === 'Accepted' ? 'text-emerald-600' : selectedProjectDetails.mne?.terminalReport === 'Draft Submitted' ? 'text-blue-600' : 'text-slate-500'}`}>
+                          {selectedProjectDetails.mne?.terminalReport || 'Pending'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-slate-500 uppercase font-semibold">Financial Report (Audited)</p>
+                        <p className={`text-sm font-bold mt-0.5 ${selectedProjectDetails.mne?.financialReport === 'Cleared' ? 'text-emerald-600' : selectedProjectDetails.mne?.financialReport === 'Submitted' ? 'text-blue-600' : 'text-slate-500'}`}>
+                          {selectedProjectDetails.mne?.financialReport || 'Pending'}
+                        </p>
+                      </div>
+                      <div>
+                        <p className="text-[10px] text-slate-500 uppercase font-semibold">Review Dates</p>
+                        <p className="text-xs font-medium text-slate-700 mt-0.5">
+                          Progress: {selectedProjectDetails.mne?.progressReview || 'N/A'}<br/>
+                          Completion: {selectedProjectDetails.mne?.completionReview || 'N/A'}
+                        </p>
+                      </div>
+                      <div className="bg-slate-50 p-3 rounded-lg border border-slate-100 sm:col-span-2 grid grid-cols-2 gap-4">
+                        <div>
+                           <p className="text-[10px] text-slate-500 uppercase font-semibold mb-1">Project Signages</p>
+                           <span className={`inline-flex items-center px-2.5 py-1 rounded text-[10px] font-bold uppercase ${selectedProjectDetails.mne?.projectSignages ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-500'}`}>
+                             {selectedProjectDetails.mne?.projectSignages ? 'Installed' : 'Pending'}
+                           </span>
+                        </div>
+                        <div>
+                           <p className="text-[10px] text-slate-500 uppercase font-semibold mb-1">Project Images</p>
+                           <span className={`inline-flex items-center px-2.5 py-1 rounded text-[10px] font-bold uppercase ${selectedProjectDetails.mne?.projectImages ? 'bg-emerald-100 text-emerald-700' : 'bg-slate-200 text-slate-500'}`}>
+                             {selectedProjectDetails.mne?.projectImages ? 'Uploaded' : 'Pending'}
+                           </span>
+                        </div>
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+
+        <div className="flex flex-col sm:flex-row gap-4 mt-2">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-5 h-5" />
+            <input type="text" placeholder="Search projects or agencies..." className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+          </div>
+          <select className="border border-slate-200 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white" value={filterYear} onChange={(e) => setFilterYear(e.target.value)}>
+            <option value="All">All Years</option>{uniqueYears.map(yr => <option key={yr} value={yr}>FY {yr}</option>)}
+          </select>
+          <select className="border border-slate-200 rounded-lg px-4 py-2 focus:outline-none focus:ring-2 focus:ring-blue-500 bg-white" value={filterProgram} onChange={(e) => setFilterProgram(e.target.value)}>
+            <option value="All">All Programs</option>{PROGRAM_BUDGETS.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
+          </select>
+        </div>
+      </div>
+
+      {/* Delete Confirmation Modal */}
+      {projectToDelete && (
+        <div className="fixed inset-0 bg-slate-900 bg-opacity-60 z-[60] flex items-center justify-center p-4 animate-in fade-in duration-200">
+          <div className="bg-white rounded-xl shadow-2xl w-full max-w-sm overflow-hidden flex flex-col p-6 text-center">
+            <div className="w-16 h-16 bg-red-100 text-red-600 rounded-full flex items-center justify-center mx-auto mb-4">
+              <Trash2 className="w-8 h-8" />
+            </div>
+            <h3 className="text-xl font-bold text-slate-800 mb-2">Delete Project?</h3>
+            <p className="text-sm text-slate-500 mb-6">Are you sure you want to permanently delete <strong>{projectToDelete.id}</strong>? This action cannot be undone.</p>
+            <div className="flex justify-center space-x-3">
+              <button onClick={() => setProjectToDelete(null)} className="px-4 py-2 text-sm font-medium text-slate-600 bg-slate-100 hover:bg-slate-200 rounded-lg transition-colors">Cancel</button>
+              <button onClick={executeDeleteProject} className="px-4 py-2 text-sm font-bold text-white bg-red-600 hover:bg-red-700 rounded-lg transition-colors">Yes, Delete</button>
+            </div>
+          </div>
+        </div>
+      )}
+      
+      <div className="overflow-x-auto flex-1">
+        <table className="w-full text-left border-collapse">
+          <thead>
+            <tr className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
+              <th className="p-4 font-medium w-20">Year</th>
+              <th className="p-4 font-medium">Project ID & Title</th>
+              <th className="p-4 font-medium">Agency</th>
+              <th className="p-4 font-medium">Program</th>
+              <th className="p-4 font-medium text-right">Amount (PHP)</th>
+              <th className="p-4 font-medium text-center">Status</th>
+              <th className="p-4 font-medium text-center">Actions</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 text-sm">
+            {filteredProjects.length > 0 ? (
+              filteredProjects.map(project => (
+                <tr key={project.id} className="hover:bg-slate-50 transition-colors">
+                  <td className="p-4 font-bold text-slate-500">{project.year || '2026'}</td>
+                  <td className="p-4">
+                    <div className="flex flex-col cursor-pointer group" onClick={() => handleTitleClick(project)} title="Click to view full project details">
+                      <span className="text-xs font-bold text-blue-500 group-hover:underline mb-1 flex items-center">{project.id} <Info className="w-3 h-3 ml-1 opacity-0 group-hover:opacity-100 transition-opacity" /></span>
+                      <span className="font-medium text-slate-800 line-clamp-2 group-hover:text-blue-700 transition-colors">{project.title}</span>
+                    </div>
+                  </td>
+                  <td className="p-4 text-slate-600"><span className="line-clamp-2" title={project.agency}>{project.agency}</span></td>
+                  <td className="p-4"><span className="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-md text-[10px] font-medium whitespace-nowrap">{project.program}</span></td>
+                  <td className="p-4 text-right font-medium text-slate-700 whitespace-nowrap">{formatPHP(project.amount)}</td>
+                  <td className="p-4 text-center">
+                    <span className={`inline-block px-2.5 py-1 rounded-full text-[10px] font-bold whitespace-nowrap ${['Funded', 'Fully Disbursed'].includes(project.status) ? 'bg-emerald-100 text-emerald-700' : project.status === 'Partial' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>{project.status}</span>
+                  </td>
+                  <td className="p-4 text-center">
+                    {canManageProjects && (
+                      <div className="flex flex-col sm:flex-row items-center justify-center gap-2">
+                        {appUser?.role === 'admin' && (
+                           <button onClick={() => confirmDeleteProject(project)} className="inline-flex items-center justify-center bg-red-50 hover:bg-red-100 text-red-700 p-1.5 rounded transition-colors" title="Delete Project"><Trash2 className="w-4 h-4" /></button>
+                        )}
+                        <button onClick={() => handleEditClick(project)} className="inline-flex items-center justify-center bg-indigo-50 hover:bg-indigo-100 text-indigo-700 p-1.5 rounded transition-colors" title="Edit Project Details"><Edit className="w-4 h-4" /></button>
+                        <button onClick={() => handleUpdateClick(project)} className="inline-flex items-center justify-center bg-blue-50 hover:bg-blue-100 text-blue-700 p-1.5 rounded transition-colors" title="Update Project M&E"><FileCheck className="w-4 h-4" /></button>
+                        <button onClick={() => handleRequestChangeClick(project)} className="inline-flex items-center justify-center bg-amber-50 hover:bg-amber-100 text-amber-700 p-1.5 rounded transition-colors" title="Request Project Change"><MessageSquarePlus className="w-4 h-4" /></button>
+                      </div>
+                    )}
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr><td colSpan="7" className="p-8 text-center text-slate-500">No projects found matching your criteria.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+const AgenciesView = () => {
+  return (
+    <div className="bg-white rounded-xl shadow-sm border border-slate-100 animate-in fade-in duration-500">
+      <div className="p-6 border-b border-slate-100 flex justify-between items-center">
+        <div><h2 className="text-xl font-bold text-slate-800">Implementing Agencies (IA) Liquidation</h2><p className="text-sm text-slate-500 mt-1">Status of funds transferred to partner agencies.</p></div>
+      </div>
+      <div className="overflow-x-auto">
+        <table className="w-full text-left border-collapse">
+          <thead>
+            <tr className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
+              <th className="p-4 font-medium">Implementing Agency</th><th className="p-4 font-medium text-right">Total Released</th><th className="p-4 font-medium text-right">Total Liquidated</th><th className="p-4 font-medium w-64">Liquidation Rate</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 text-sm">
+            {AGENCIES_DATA.sort((a,b) => b.rate - a.rate).map((agency, idx) => {
+              let colorClass = agency.rate < 0.75 ? "bg-red-500" : agency.rate < 0.90 ? "bg-amber-500" : "bg-emerald-500";
+              return (
+                <tr key={idx} className="hover:bg-slate-50 transition-colors">
+                  <td className="p-4 font-medium text-slate-800">{agency.name}</td>
+                  <td className="p-4 text-right text-slate-600">{formatPHP(agency.released)}</td>
+                  <td className="p-4 text-right text-slate-600">{formatPHP(agency.liquidated)}</td>
+                  <td className="p-4"><div className="flex items-center space-x-3"><span className="font-bold text-slate-700 w-12 text-right">{formatPercent(agency.rate)}</span><div className="flex-1"><ProgressBar percentage={agency.rate * 100} colorClass={colorClass} /></div></div></td>
+                </tr>
+              )
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+}
+
+const OrsDvView = ({ orsRecords, appUser }) => {
+  const [searchTerm, setSearchTerm] = useState('');
+  const [showForm, setShowForm] = useState(false);
+  const canManageOrs = appUser?.role === 'admin' || appUser?.role === 'budget_focal';
+
+  const [formData, setFormData] = useState({ roaNumber: '', date: '', payee: '', title: '', fundSource: 'AFMA-BAR', obligated: '', disbursed: '', datePaid: '' });
+
+  const handleInputChange = (e) => setFormData(prev => ({ ...prev, [e.target.name]: e.target.value }));
+
+  const handleSubmit = (e) => {
+    e.preventDefault();
+    const newRecord = { id: Date.now().toString(), date: formData.date, roaNumber: formData.roaNumber, payee: formData.payee, title: formData.title, fundSource: formData.fundSource, obligated: Number(formData.obligated) || 0, disbursed: Number(formData.disbursed) || 0, datePaid: formData.datePaid || null };
+    setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'orsdv', newRecord.id), newRecord);
+    setShowForm(false);
+    setFormData({ roaNumber: '', date: '', payee: '', title: '', fundSource: 'AFMA-BAR', obligated: '', disbursed: '', datePaid: '' });
+  };
+
+  const filteredRecords = useMemo(() => orsRecords.filter(item => item.roaNumber.toLowerCase().includes(searchTerm.toLowerCase()) || item.payee.toLowerCase().includes(searchTerm.toLowerCase()) || item.title.toLowerCase().includes(searchTerm.toLowerCase())), [searchTerm, orsRecords]);
+  const totalObligated = filteredRecords.reduce((sum, item) => sum + item.obligated, 0);
+  const totalDisbursed = filteredRecords.reduce((sum, item) => sum + item.disbursed, 0);
+
+  return (
+    <div className="bg-white rounded-xl shadow-sm border border-slate-100 flex flex-col h-full animate-in fade-in duration-500">
+      <div className="p-6 border-b border-slate-100">
+        <div className="flex flex-col md:flex-row md:items-center justify-between mb-4 gap-4">
+          <h2 className="text-xl font-bold text-slate-800">Obligation & Disbursement Tracking (ORS/DV)</h2>
+          {canManageOrs && (
+            <button onClick={() => setShowForm(!showForm)} className="flex items-center space-x-2 bg-blue-600 hover:bg-blue-700 text-white px-4 py-2 rounded-lg transition-colors text-sm font-medium">
+              {showForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}<span>{showForm ? 'Cancel Encoding' : 'Encode ORS/DV'}</span>
+            </button>
+          )}
+        </div>
+
+        {showForm && (
+          <div className="mb-6 p-5 bg-slate-50 rounded-xl border border-slate-200 animate-in slide-in-from-top-4 duration-300">
+            <h3 className="text-md font-bold text-slate-700 mb-4">Encode New Record (Budget Unit)</h3>
+            <form onSubmit={handleSubmit} className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-4">
+              <div className="col-span-1 lg:col-span-2"><label className="block text-xs font-medium text-slate-500 mb-1">ORS/ROA Number *</label><input required name="roaNumber" value={formData.roaNumber} onChange={handleInputChange} type="text" className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" /></div>
+              <div><label className="block text-xs font-medium text-slate-500 mb-1">Date *</label><input required name="date" value={formData.date} onChange={handleInputChange} type="date" className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" /></div>
+              <div>
+                <label className="block text-xs font-medium text-slate-500 mb-1">Fund Source *</label>
+                <select name="fundSource" value={formData.fundSource} onChange={handleInputChange} className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm bg-white">
+                  <option value="AFMA-BAR">AFMA-BAR</option><option value="AFMA-BPO">AFMA-BPO</option><option value="Rice (NRP)">Rice (NRP)</option><option value="Corn (NCP)">Corn (NCP)</option><option value="Livestock (NLP)">Livestock (NLP)</option><option value="HVCDP">HVCDP</option><option value="Organic (NOAP)">Organic (NOAP)</option>
+                </select>
+              </div>
+              <div className="col-span-1 lg:col-span-2"><label className="block text-xs font-medium text-slate-500 mb-1">Payee / Implementing Agency *</label><input required name="payee" value={formData.payee} onChange={handleInputChange} type="text" className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" /></div>
+              <div className="col-span-1 lg:col-span-2"><label className="block text-xs font-medium text-slate-500 mb-1">Project Title *</label><input required name="title" value={formData.title} onChange={handleInputChange} type="text" className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" /></div>
+              <div><label className="block text-xs font-medium text-slate-500 mb-1">Obligated Amount (PHP) *</label><input required name="obligated" value={formData.obligated} onChange={handleInputChange} type="number" step="0.01" className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" /></div>
+              <div><label className="block text-xs font-medium text-slate-500 mb-1">Disbursed Amount (PHP)</label><input name="disbursed" value={formData.disbursed} onChange={handleInputChange} type="number" step="0.01" className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" /></div>
+              <div><label className="block text-xs font-medium text-slate-500 mb-1">Date Paid</label><input name="datePaid" value={formData.datePaid} onChange={handleInputChange} type="date" className="w-full px-3 py-2 border border-slate-200 rounded-lg text-sm" /></div>
+              <div className="flex items-end"><button type="submit" className="w-full bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg transition-colors text-sm font-bold">Save Record</button></div>
+            </form>
+          </div>
+        )}
+        
+        <div className="flex flex-col md:flex-row gap-6 mb-6">
+          <div className="flex-1 bg-slate-50 p-4 rounded-lg border border-slate-100"><p className="text-sm font-medium text-slate-500">Filtered Obligated</p><p className="text-2xl font-bold text-slate-800 mt-1">{formatPHP(totalObligated)}</p></div>
+          <div className="flex-1 bg-emerald-50 p-4 rounded-lg border border-emerald-100"><p className="text-sm font-medium text-emerald-600">Filtered Disbursed</p><p className="text-2xl font-bold text-emerald-700 mt-1">{formatPHP(totalDisbursed)}</p></div>
+          <div className="flex-1 bg-amber-50 p-4 rounded-lg border border-amber-100"><p className="text-sm font-medium text-amber-600">Pending Disbursement</p><p className="text-2xl font-bold text-amber-700 mt-1">{formatPHP(totalObligated - totalDisbursed)}</p></div>
+        </div>
+
+        <div className="relative">
+          <Search className="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 w-5 h-5" />
+          <input type="text" placeholder="Search by ROA Number, Payee, or Project Title..." className="w-full pl-10 pr-4 py-2 border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500" value={searchTerm} onChange={(e) => setSearchTerm(e.target.value)} />
+        </div>
+      </div>
+      
+      <div className="overflow-x-auto flex-1">
+        <table className="w-full text-left border-collapse">
+          <thead>
+            <tr className="bg-slate-50 text-slate-500 text-xs uppercase tracking-wider border-b border-slate-200">
+              <th className="p-4 font-medium">Date & ORS/ROA No.</th><th className="p-4 font-medium">Payee & Project</th><th className="p-4 font-medium text-right">Obligated (PHP)</th><th className="p-4 font-medium text-right">Disbursed (PHP)</th><th className="p-4 font-medium text-center">Status</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 text-sm">
+            {filteredRecords.length > 0 ? (
+              filteredRecords.map(record => {
+                const isFullyPaid = record.disbursed >= record.obligated;
+                const isPartial = record.disbursed > 0 && record.disbursed < record.obligated;
+                return (
+                  <tr key={record.id} className="hover:bg-slate-50 transition-colors">
+                    <td className="p-4"><div className="flex flex-col"><span className="font-bold text-slate-800">{record.roaNumber}</span><span className="text-xs text-slate-500 mt-1">{record.date}</span></div></td>
+                    <td className="p-4"><div className="flex flex-col max-w-md"><span className="font-bold text-slate-700">{record.payee}</span><span className="text-xs text-slate-500 mt-1 truncate" title={record.title}>{record.title}</span><span className="inline-block mt-1 text-[10px] font-semibold text-blue-600 bg-blue-50 px-2 py-0.5 rounded w-max">{record.fundSource}</span></div></td>
+                    <td className="p-4 text-right font-medium text-slate-700">{formatPHP(record.obligated)}</td>
+                    <td className="p-4 text-right"><div className="flex flex-col items-end"><span className="font-medium text-emerald-600">{formatPHP(record.disbursed)}</span>{record.datePaid && <span className="text-[10px] text-slate-400 mt-1">Paid: {record.datePaid}</span>}</div></td>
+                    <td className="p-4 text-center"><span className={`inline-block px-2.5 py-1 rounded-full text-xs font-medium ${isFullyPaid ? 'bg-emerald-100 text-emerald-700' : isPartial ? 'bg-amber-100 text-amber-700' : 'bg-red-50 text-red-600 border border-red-100'}`}>{isFullyPaid ? 'Paid' : isPartial ? 'Partial' : 'Unpaid'}</span></td>
+                  </tr>
+                )
+              })
+            ) : (
+              <tr><td colSpan="5" className="p-8 text-center text-slate-500">No ORS/DV records found.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+const BarNo1View = ({ projects }) => {
+  const [expandedRows, setExpandedRows] = useState({});
+
+  const toggleRow = (id) => setExpandedRows(prev => ({ ...prev, [id]: !prev[id] }));
+
+  const computedBarNo1Data = useMemo(() => {
+    const data = {
+      techComm: { id: 1, indicator: 'Number of Technologies Supported for Commercialization', target: 2, q1: 0, q2: 0, q3: 0, q4: 0, projects: [] },
+      techDev: { id: 2, indicator: 'Number of Technologies Developed', target: 14, q1: 0, q2: 0, q3: 0, q4: 0, projects: [] },
+      ipr: { id: 3, indicator: 'Intellectual Property Rights (IPR) Application Facilitated', target: 4, q1: 0, q2: 0, q3: 0, q4: 0, projects: [] },
+      funded: { id: 4, indicator: 'Number of R&D Projects Funded', target: 159, q1: 0, q2: 0, q3: 0, q4: 0, projects: [] },
+      implementation: { id: 5, indicator: 'Implementation of Various R&D', target: 65, q1: 0, q2: 0, q3: 0, q4: 0, projects: [] },
+    };
+
+    projects.forEach(p => {
+      const q = p.quarter?.toLowerCase() || 'q1';
+      const isFunded = ['Funded', 'Fully Disbursed', 'Partial'].includes(p.status);
+      const isFullyDisbursed = p.status === 'Fully Disbursed' || (p.amount > 0 && p.disbursed >= p.amount);
+      const qty = Number(p.physicalTargets) || 1;
+
+      if (isFullyDisbursed) {
+        if (data.funded[q] !== undefined) { data.funded[q] += qty; data.funded.projects.push(p); }
+      }
+
+      if (isFunded) {
+        if (p.piLevel1 === 'Technologies supported for commercialization' || p.piLevel1 === 'Technologies commercialized') {
+          if (data.techComm[q] !== undefined) { data.techComm[q] += qty; data.techComm.projects.push(p); }
+        } else if (p.piLevel1 === 'Technologies developed') {
+          if (data.techDev[q] !== undefined) { data.techDev[q] += qty; data.techDev.projects.push(p); }
+        } else if (p.piLevel1 === 'Intellectual Property Rights (IPR) application facilitated') {
+          if (data.ipr[q] !== undefined) { data.ipr[q] += qty; data.ipr.projects.push(p); }
+        } else if (p.piLevel1 && p.piLevel1.includes('Research and development activities')) {
+          if (data.implementation[q] !== undefined) { 
+            data.implementation[q] += qty; 
+            data.implementation.projects.push(p); 
+          }
+        }
+      }
+    });
+
+    return [
+      { ...data.techComm, total: data.techComm.q1 + data.techComm.q2 + data.techComm.q3 + data.techComm.q4 },
+      { ...data.techDev, total: data.techDev.q1 + data.techDev.q2 + data.techDev.q3 + data.techDev.q4 },
+      { ...data.ipr, total: data.ipr.q1 + data.ipr.q2 + data.ipr.q3 + data.ipr.q4 },
+      { ...data.funded, total: data.funded.q1 + data.funded.q2 + data.funded.q3 + data.funded.q4 },
+      { ...data.implementation, total: data.implementation.q1 + data.implementation.q2 + data.implementation.q3 + data.implementation.q4 },
+    ];
+  }, [projects]);
+
+  return (
+    <div className="bg-white rounded-xl shadow-sm border border-slate-100 flex flex-col h-full animate-in fade-in duration-500">
+      <div className="p-6 border-b border-slate-100">
+        <h2 className="text-xl font-bold text-slate-800">BAR No. 1: Physical Targets & Accomplishments</h2>
+        <p className="text-sm text-slate-500 mt-1">MFO 2.4 Research and Development Services (Automated from Encoded BEDs)</p>
+      </div>
+      
+      <div className="overflow-x-auto flex-1 p-6">
+        <table className="w-full text-left border-collapse border border-slate-200">
+          <thead>
+            <tr className="bg-slate-100 text-slate-600 text-xs uppercase tracking-wider">
+              <th className="p-3 font-bold border border-slate-200 w-1/3">Performance Indicator Description</th>
+              <th className="p-3 font-bold border border-slate-200 text-center bg-blue-50 text-blue-800">Annual Target</th>
+              <th className="p-3 font-bold border border-slate-200 text-center">Q1</th><th className="p-3 font-bold border border-slate-200 text-center">Q2</th>
+              <th className="p-3 font-bold border border-slate-200 text-center">Q3</th><th className="p-3 font-bold border border-slate-200 text-center">Q4</th>
+              <th className="p-3 font-bold border border-slate-200 text-center bg-emerald-50 text-emerald-800">Total Acc.</th>
+              <th className="p-3 font-bold border border-slate-200 text-center">Variance</th>
+            </tr>
+          </thead>
+          <tbody className="text-sm">
+            {computedBarNo1Data.map(item => {
+              const variance = item.target - item.total;
+              const isExpanded = expandedRows[item.id];
+              return (
+                <React.Fragment key={item.id}>
+                  <tr className="hover:bg-slate-50 cursor-pointer transition-colors" onClick={() => toggleRow(item.id)}>
+                    <td className="p-3 border border-slate-200 font-medium text-slate-800 flex items-center">{isExpanded ? <ChevronDown className="w-4 h-4 mr-2 text-slate-400" /> : <ChevronRight className="w-4 h-4 mr-2 text-slate-400" />} {item.indicator}</td>
+                    <td className="p-3 border border-slate-200 text-center font-bold bg-blue-50 text-blue-900">{item.target}</td>
+                    <td className="p-3 border border-slate-200 text-center text-slate-600">{item.q1}</td><td className="p-3 border border-slate-200 text-center text-slate-600">{item.q2}</td>
+                    <td className="p-3 border border-slate-200 text-center text-slate-600">{item.q3}</td><td className="p-3 border border-slate-200 text-center text-slate-600">{item.q4}</td>
+                    <td className="p-3 border border-slate-200 text-center font-bold bg-emerald-50 text-emerald-900">{item.total}</td>
+                    <td className="p-3 border border-slate-200 text-center font-medium text-slate-500">{variance > 0 ? `-${variance}` : variance === 0 ? '0' : `+${Math.abs(variance)}`}</td>
+                  </tr>
+                  {isExpanded && (
+                    <tr className="bg-slate-50">
+                      <td colSpan="8" className="p-4 border border-slate-200">
+                        <div className="bg-white border border-slate-200 rounded-lg p-4 shadow-sm">
+                          <h4 className="text-xs font-bold text-slate-700 mb-3 uppercase tracking-wider flex items-center"><FolderKanban className="w-4 h-4 mr-2 text-slate-400" /> Projects Contributing to Indicator</h4>
+                          {item.projects && item.projects.length > 0 ? (
+                            <div className="space-y-4">
+                              {Object.entries(
+                                item.projects.reduce((acc, proj) => {
+                                  const prog = proj.program || 'Unspecified Program';
+                                  if (!acc[prog]) acc[prog] = [];
+                                  acc[prog].push(proj);
+                                  return acc;
+                                }, {})
+                              ).sort(([a], [b]) => a.localeCompare(b)).map(([progName, projs]) => (
+                                <div key={progName} className="border border-slate-200 rounded-lg overflow-hidden">
+                                  <div className="bg-slate-100 px-3 py-2 border-b border-slate-200 font-bold text-xs text-slate-700 flex justify-between items-center">
+                                    <span>{progName}</span>
+                                    <span className="bg-slate-200 text-slate-600 px-2 py-0.5 rounded-full text-[10px]">{projs.length} Project{projs.length > 1 ? 's' : ''}</span>
+                                  </div>
+                                  <div className="overflow-x-auto">
+                                    <table className="w-full text-left border-collapse text-sm">
+                                      <thead className="bg-white text-slate-500 text-[10px] uppercase tracking-wider">
+                                        <tr>
+                                          <th className="p-2 border-b border-slate-200 font-medium whitespace-nowrap w-24">Project ID</th>
+                                          <th className="p-2 border-b border-slate-200 font-medium">Project Title</th>
+                                          <th className="p-2 border-b border-slate-200 font-medium text-center w-24">Quarter</th>
+                                        </tr>
+                                      </thead>
+                                      <tbody className="divide-y divide-slate-100 bg-white">
+                                        {projs.map((proj, idx) => (
+                                          <tr key={idx} className="hover:bg-slate-50 transition-colors">
+                                            <td className="p-2 font-semibold text-slate-800 whitespace-nowrap">{proj.id}</td>
+                                            <td className="p-2 text-slate-600">{proj.title}</td>
+                                            <td className="p-2 text-center"><span className="text-[10px] font-bold px-2 py-0.5 bg-blue-50 border border-blue-100 text-blue-700 rounded whitespace-nowrap">{proj.quarter}</span></td>
+                                          </tr>
+                                        ))}
+                                      </tbody>
+                                    </table>
+                                  </div>
+                                </div>
+                              ))}
+                            </div>
+                          ) : ( <p className="text-sm text-slate-500 italic">No projects recorded yet for this indicator.</p> )}
+                        </div>
+                      </td>
+                    </tr>
+                  )}
+                </React.Fragment>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+const ReportsView = ({ projects }) => {
+  const [filterProgram, setFilterProgram] = useState('All');
+  const [filterAgency, setFilterAgency] = useState('All');
+  const [filterCommodity, setFilterCommodity] = useState('All');
+  const [filterRegion, setFilterRegion] = useState('All');
+  const [filterStatus, setFilterStatus] = useState('All');
+
+  const uniqueAgencies = useMemo(() => [...new Set(projects.map(p => p.agency).filter(Boolean))].sort(), [projects]);
+  const uniqueCommodities = useMemo(() => [...new Set(projects.map(p => p.specificCommodity).filter(Boolean))].sort(), [projects]);
+  const uniqueRegions = useMemo(() => [...new Set(projects.map(p => p.region).filter(Boolean))].sort(), [projects]);
+
+  const filteredProjects = useMemo(() => {
+    return projects.filter(p => {
+      const matchProgram = filterProgram === 'All' || p.program === filterProgram;
+      const matchAgency = filterAgency === 'All' || p.agency === filterAgency;
+      const matchCommodity = filterCommodity === 'All' || p.specificCommodity === filterCommodity;
+      const matchRegion = filterRegion === 'All' || p.region === filterRegion;
+      const matchStatus = filterStatus === 'All' || p.status === filterStatus;
+      return matchProgram && matchAgency && matchCommodity && matchRegion && matchStatus;
+    });
+  }, [projects, filterProgram, filterAgency, filterCommodity, filterRegion, filterStatus]);
+
+  const totalAmount = filteredProjects.reduce((sum, p) => sum + (Number(p.amount) || 0), 0);
+  const totalDisbursed = filteredProjects.reduce((sum, p) => sum + (Number(p.disbursed) || 0), 0);
+
+  const handlePrint = () => {
+    window.print();
+  };
+
+  return (
+    <div className="bg-white rounded-xl shadow-sm border border-slate-100 flex flex-col h-full animate-in fade-in duration-500">
+      <div className="p-6 border-b border-slate-100 print:hidden">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div>
+            <h2 className="text-xl font-bold text-slate-800">Report Generation</h2>
+            <p className="text-sm text-slate-500 mt-1">Generate custom summaries for R4D projects.</p>
+          </div>
+          <button onClick={handlePrint} className="flex items-center space-x-2 bg-slate-800 hover:bg-slate-900 text-white px-4 py-2 rounded-lg transition-colors text-sm font-medium">
+            <Printer className="w-4 h-4" /><span>Print / Export PDF</span>
+          </button>
+        </div>
+
+        <div className="mt-6 bg-slate-50 p-4 rounded-xl border border-slate-200">
+          <div className="flex items-center text-sm font-bold text-slate-700 mb-3">
+            <Filter className="w-4 h-4 mr-2" /> Report Filters
+          </div>
+          <div className="grid grid-cols-1 md:grid-cols-3 lg:grid-cols-5 gap-3">
+            <div>
+              <label className="block text-[10px] uppercase font-bold text-slate-500 mb-1">Status</label>
+              <select value={filterStatus} onChange={e => setFilterStatus(e.target.value)} className="w-full px-3 py-1.5 border border-slate-200 rounded text-xs bg-white">
+                <option value="All">All Statuses</option>
+                <option value="Funded">Funded</option>
+                <option value="Fully Disbursed">Fully Disbursed</option>
+                <option value="Partial">Partial</option>
+                <option value="Pipeline">Pipeline</option>
+                <option value="Proposed">Proposed</option>
+              </select>
+            </div>
+            <div>
+              <label className="block text-[10px] uppercase font-bold text-slate-500 mb-1">Program</label>
+              <select value={filterProgram} onChange={e => setFilterProgram(e.target.value)} className="w-full px-3 py-1.5 border border-slate-200 rounded text-xs bg-white">
+                <option value="All">All Programs</option>
+                {PROGRAM_BUDGETS.map(p => <option key={p.name} value={p.name}>{p.name}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[10px] uppercase font-bold text-slate-500 mb-1">Agency</label>
+              <select value={filterAgency} onChange={e => setFilterAgency(e.target.value)} className="w-full px-3 py-1.5 border border-slate-200 rounded text-xs bg-white">
+                <option value="All">All Agencies</option>
+                {uniqueAgencies.map(a => <option key={a} value={a}>{a}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[10px] uppercase font-bold text-slate-500 mb-1">Commodity</label>
+              <select value={filterCommodity} onChange={e => setFilterCommodity(e.target.value)} className="w-full px-3 py-1.5 border border-slate-200 rounded text-xs bg-white">
+                <option value="All">All Commodities</option>
+                {uniqueCommodities.map(c => <option key={c} value={c}>{c}</option>)}
+              </select>
+            </div>
+            <div>
+              <label className="block text-[10px] uppercase font-bold text-slate-500 mb-1">Region</label>
+              <select value={filterRegion} onChange={e => setFilterRegion(e.target.value)} className="w-full px-3 py-1.5 border border-slate-200 rounded text-xs bg-white">
+                <option value="All">All Regions</option>
+                {uniqueRegions.map(r => <option key={r} value={r}>{r}</option>)}
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div className="p-6 hidden print:block mb-4 border-b-2 border-slate-800">
+        <h1 className="text-2xl font-black text-slate-900">Project Portfolio Report</h1>
+        <p className="text-sm text-slate-600 mt-1">Generated on: {new Date().toLocaleDateString()}</p>
+        <div className="mt-3 text-xs text-slate-500 grid grid-cols-2 gap-2">
+          <p><strong>Status:</strong> {filterStatus}</p>
+          <p><strong>Program:</strong> {filterProgram}</p>
+          <p><strong>Agency:</strong> {filterAgency}</p>
+          <p><strong>Commodity:</strong> {filterCommodity}</p>
+          <p><strong>Region:</strong> {filterRegion}</p>
+        </div>
+      </div>
+
+      <div className="p-6 bg-slate-50 border-b border-slate-100 shrink-0">
+        <h3 className="text-sm font-bold text-slate-700 mb-4 uppercase tracking-wider">Report Summary</h3>
+        <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center print:border-slate-300">
+            <div className="w-12 h-12 rounded-full bg-blue-100 text-blue-600 flex items-center justify-center mr-4 shrink-0"><FolderKanban className="w-6 h-6" /></div>
+            <div><p className="text-xs font-bold text-slate-500 uppercase">Total Projects</p><p className="text-2xl font-black text-slate-800">{filteredProjects.length}</p></div>
+          </div>
+          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center print:border-slate-300">
+            <div className="w-12 h-12 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center mr-4 shrink-0"><Wallet className="w-6 h-6" /></div>
+            <div><p className="text-xs font-bold text-slate-500 uppercase">Total Amount</p><p className="text-xl font-black text-slate-800">{formatPHP(totalAmount)}</p></div>
+          </div>
+          <div className="bg-white p-4 rounded-xl border border-slate-200 shadow-sm flex items-center print:border-slate-300">
+            <div className="w-12 h-12 rounded-full bg-emerald-100 text-emerald-600 flex items-center justify-center mr-4 shrink-0"><CheckCircle2 className="w-6 h-6" /></div>
+            <div><p className="text-xs font-bold text-slate-500 uppercase">Total Disbursed</p><p className="text-xl font-black text-slate-800">{formatPHP(totalDisbursed)}</p></div>
+          </div>
+        </div>
+      </div>
+
+      <div className="overflow-x-auto flex-1 p-6">
+        <h3 className="text-sm font-bold text-slate-700 mb-4 uppercase tracking-wider">Detailed Project List</h3>
+        <table className="w-full text-left border-collapse border border-slate-200">
+          <thead>
+            <tr className="bg-slate-100 text-slate-600 text-xs uppercase tracking-wider">
+              <th className="p-3 font-bold border border-slate-200">Project ID & Title</th>
+              <th className="p-3 font-bold border border-slate-200">Agency & Location</th>
+              <th className="p-3 font-bold border border-slate-200">Program & Commodity</th>
+              <th className="p-3 font-bold border border-slate-200 text-right">Amount (PHP)</th>
+              <th className="p-3 font-bold border border-slate-200 text-center">Status</th>
+            </tr>
+          </thead>
+          <tbody className="text-sm divide-y divide-slate-200">
+            {filteredProjects.length > 0 ? (
+              filteredProjects.map(project => (
+                <tr key={project.id} className="hover:bg-slate-50 page-break-inside-avoid">
+                  <td className="p-3 border border-slate-200">
+                    <span className="text-xs font-bold text-blue-600 block mb-0.5">{project.id}</span>
+                    <span className="font-medium text-slate-800 line-clamp-3 print:line-clamp-none">{project.title}</span>
+                  </td>
+                  <td className="p-3 border border-slate-200 text-xs">
+                    <span className="font-bold text-slate-700 block line-clamp-2 print:line-clamp-none">{project.agency}</span>
+                    <span className="text-slate-500 block mt-1">{project.region || 'Region not specified'}</span>
+                  </td>
+                  <td className="p-3 border border-slate-200 text-xs">
+                    <span className="font-bold text-slate-700 block">{project.program}</span>
+                    <span className="text-slate-500 block mt-1">{project.specificCommodity || 'Commodity N/A'}</span>
+                  </td>
+                  <td className="p-3 border border-slate-200 text-right font-bold text-slate-700 whitespace-nowrap">
+                    {formatPHP(project.amount)}
+                  </td>
+                  <td className="p-3 border border-slate-200 text-center">
+                    <span className={`inline-block px-2 py-1 rounded text-[10px] font-bold uppercase ${['Funded', 'Fully Disbursed'].includes(project.status) ? 'bg-emerald-100 text-emerald-800 print:border print:border-emerald-500' : project.status === 'Partial' ? 'bg-amber-100 text-amber-800 print:border print:border-amber-500' : 'bg-slate-100 text-slate-800 print:border print:border-slate-500'}`}>
+                      {project.status}
+                    </span>
+                  </td>
+                </tr>
+              ))
+            ) : (
+              <tr><td colSpan="5" className="p-8 text-center text-slate-500">No projects match the selected report criteria.</td></tr>
+            )}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+const UserManagementView = ({ usersList }) => {
+  const [showAddForm, setShowAddForm] = useState(false);
+  const [newUser, setNewUser] = useState({ username: '', password: '', role: 'viewer' });
+  const [error, setError] = useState('');
+
+  const handleRoleChange = (userId, newRole) => setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', userId), { role: newRole }, { merge: true });
+
+  const handleAddSubmit = (e) => {
+    e.preventDefault();
+    setError('');
+    if (usersList.find(u => u.username.toLowerCase() === newUser.username.toLowerCase())) { setError('Username already exists in the system.'); return; }
+    setDoc(doc(db, 'artifacts', appId, 'public', 'data', 'users', newUser.username), { username: newUser.username, password: newUser.password, role: newUser.role });
+    setShowAddForm(false);
+    setNewUser({ username: '', password: '', role: 'viewer' });
+  };
+
+  return (
+    <div className="bg-white rounded-xl shadow-sm border border-slate-100 flex flex-col h-full animate-in fade-in duration-500">
+      <div className="p-6 border-b border-slate-100">
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
+          <div><h2 className="text-xl font-bold text-slate-800">User Management</h2><p className="text-sm text-slate-500 mt-1">Manage system access levels for registered users.</p></div>
+          <button onClick={() => { setShowAddForm(!showAddForm); setError(''); }} className="flex items-center space-x-2 bg-purple-600 hover:bg-purple-700 text-white px-4 py-2 rounded-lg transition-colors text-sm font-medium">
+            {showAddForm ? <X className="w-4 h-4" /> : <Plus className="w-4 h-4" />}<span>{showAddForm ? 'Cancel' : 'Add New User'}</span>
+          </button>
+        </div>
+      </div>
+
+      {showAddForm && (
+        <div className="p-6 bg-purple-50 border-b border-purple-100 animate-in slide-in-from-top-4 duration-300">
+          <h3 className="text-md font-bold text-purple-900 mb-4">Create New Account</h3>
+          <form onSubmit={handleAddSubmit} className="grid grid-cols-1 md:grid-cols-4 gap-4 items-end">
+            <div className="col-span-1 md:col-span-4">{error && <div className="bg-red-50 text-red-600 p-3 rounded-lg text-sm border border-red-100 flex items-center mb-2"><AlertCircle className="w-4 h-4 mr-2 shrink-0" /> {error}</div>}</div>
+            <div><label className="block text-xs font-bold text-purple-700 mb-1">Username *</label><input required type="text" value={newUser.username} onChange={e => setNewUser({...newUser, username: e.target.value})} className="w-full px-3 py-2 border border-purple-200 rounded-md text-sm focus:ring-2 focus:ring-purple-500" placeholder="New username" /></div>
+            <div><label className="block text-xs font-bold text-purple-700 mb-1">Password *</label><input required type="password" value={newUser.password} onChange={e => setNewUser({...newUser, password: e.target.value})} className="w-full px-3 py-2 border border-purple-200 rounded-md text-sm focus:ring-2 focus:ring-purple-500" placeholder="••••••••" /></div>
+            <div>
+              <label className="block text-xs font-bold text-purple-700 mb-1">Access Level (Role) *</label>
+              <select required value={newUser.role} onChange={e => setNewUser({...newUser, role: e.target.value})} className="w-full px-3 py-2 border border-purple-200 rounded-md text-sm focus:ring-2 focus:ring-purple-500 bg-white">
+                <option value="viewer">Viewer (Read Only)</option><option value="focal">Project Focal (Encode Projects & M&E)</option><option value="budget_focal">Budget Focal (ORS/DV Tracking)</option><option value="admin">Admin (Full Access)</option>
+              </select>
+            </div>
+            <div><button type="submit" className="w-full bg-purple-700 hover:bg-purple-800 text-white px-4 py-2 rounded-lg transition-colors text-sm font-bold shadow-sm">Save User</button></div>
+          </form>
+        </div>
+      )}
+
+      <div className="overflow-x-auto p-6">
+        <table className="w-full text-left border-collapse border border-slate-200">
+          <thead>
+            <tr className="bg-slate-50 text-slate-600 text-xs uppercase tracking-wider border-b border-slate-200">
+              <th className="p-3 font-bold border border-slate-200">Username</th><th className="p-3 font-bold border border-slate-200">Current Role</th><th className="p-3 font-bold border border-slate-200">Update Access Level</th>
+            </tr>
+          </thead>
+          <tbody className="text-sm">
+            {usersList.map(u => (
+              <tr key={u.id} className="hover:bg-slate-50">
+                <td className="p-3 border border-slate-200 font-medium text-slate-800 flex items-center"><User className="w-4 h-4 mr-2 text-slate-400" /> {u.username}</td>
+                <td className="p-3 border border-slate-200">
+                  <span className={`px-2.5 py-1 rounded-full text-[10px] font-bold uppercase ${u.role === 'admin' ? 'bg-purple-100 text-purple-700' : u.role === 'focal' ? 'bg-indigo-100 text-indigo-700' : u.role === 'budget_focal' ? 'bg-amber-100 text-amber-700' : 'bg-slate-100 text-slate-600'}`}>{u.role.replace('_', ' ')}</span>
+                </td>
+                <td className="p-3 border border-slate-200">
+                  <select value={u.role} onChange={(e) => handleRoleChange(u.id, e.target.value)} disabled={u.username === 'admin'} className="px-3 py-1.5 border border-slate-200 rounded-md text-sm bg-white disabled:bg-slate-100">
+                    <option value="viewer">Viewer (Read Only)</option><option value="focal">Project Focal (Encode Projects & M&E)</option><option value="budget_focal">Budget Focal (ORS/DV Tracking)</option><option value="admin">Admin (Full Access)</option>
+                  </select>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  );
+};
+
+// --- MAIN LAYOUT ---
+
+export default function App() {
+  const [activeTab, setActiveTab] = useState('dashboard');
+  const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  
+  const [user, setUser] = useState(null); 
+  const [appUser, setAppUser] = useState(null); 
+  const [usersList, setUsersList] = useState([]); 
+  const [projects, setProjects] = useState([]);
+  const [orsRecords, setOrsRecords] = useState([]);
+  const [isAuthLoading, setIsAuthLoading] = useState(true);
+
+  const [loginMode, setLoginMode] = useState('login');
+  const [authForm, setAuthForm] = useState({ username: '', password: '' });
+  const [authError, setAuthError] = useState('');
+
+  useEffect(() => {
+    const initAuth = async () => {
+      try {
+        if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+          await signInWithCustomToken(auth, __initial_auth_token);
+        } else {
+          await signInAnonymously(auth);
+        }
+      } catch (err) { console.error("Auth error:", err); }
+    };
+    initAuth();
+    const unsubscribe = onAuthStateChanged(auth, (u) => { setUser(u); setIsAuthLoading(false); });
+    return () => unsubscribe();
+  }, []);
+
+  useEffect(() => {
+    if (!user) return;
+    const projectsRef = collection(db, 'artifacts', appId, 'public', 'data', 'projects');
+    const usersRef = collection(db, 'artifacts', appId, 'public', 'data', 'users');
+    const orsRef = collection(db, 'artifacts', appId, 'public', 'data', 'orsdv');
+
+    const unsubProjects = onSnapshot(projectsRef, (snapshot) => {
+      if (snapshot.empty) PROJECTS_DATA.forEach(p => setDoc(doc(projectsRef, p.id), p));
+      else setProjects(snapshot.docs.map(d => ({...d.data(), id: d.id})));
+    }, console.error);
+
+    const unsubOrs = onSnapshot(orsRef, (snapshot) => {
+      if (snapshot.empty) ORS_DV_DATA.forEach(o => setDoc(doc(orsRef, o.id), o));
+      else setOrsRecords(snapshot.docs.map(d => ({...d.data(), id: d.id})));
+    }, console.error);
+
+    const unsubUsers = onSnapshot(usersRef, (snapshot) => {
+      const uList = snapshot.docs.map(d => ({id: d.id, ...d.data()}));
+      setUsersList(uList);
+      if (snapshot.empty) {
+        const adminUser = { username: 'admin', password: 'admin123', role: 'admin' };
+        setDoc(doc(usersRef, 'admin'), adminUser);
+      }
+    }, console.error);
+
+    return () => { unsubProjects(); unsubOrs(); unsubUsers(); };
+  }, [user]);
+
+  const handleAuthSubmit = (e) => {
+    e.preventDefault();
+    setAuthError('');
+    if (loginMode === 'login') {
+      let found = usersList.find(u => u.username === authForm.username && u.password === authForm.password);
+      
+      if (!found && authForm.username === 'admin' && authForm.password === 'admin123') {
+        found = { username: 'admin', password: 'admin123', role: 'admin' };
+      }
+
+      if (found) setAppUser(found);
+      else setAuthError('Invalid username or password. Default admin is admin/admin123');
+    } else {
+      if (usersList.find(u => u.username === authForm.username)) setAuthError('Username already exists.');
+      else {
+         const newUser = { username: authForm.username, password: authForm.password, role: 'viewer' };
+         setDoc(doc(collection(db, 'artifacts', appId, 'public', 'data', 'users'), authForm.username), newUser);
+         setAppUser({id: authForm.username, ...newUser});
+      }
+    }
+  };
+
+  const handleLogout = () => { setAppUser(null); setAuthForm({ username: '', password: '' }); };
+
+  if (isAuthLoading) return <div className="min-h-screen flex items-center justify-center bg-slate-50 text-slate-500 font-medium">Initializing System...</div>;
+
+  if (!appUser) {
+    return (
+      <div className="min-h-screen bg-slate-900 flex items-center justify-center p-4 font-sans relative overflow-hidden">
+        <div className="absolute inset-0 opacity-10 bg-[url('https://www.transparenttextures.com/patterns/cubes.png')] pointer-events-none"></div>
+        <div className="bg-white rounded-2xl shadow-2xl w-full max-w-md p-8 relative z-10 animate-in zoom-in-95 duration-300">
+          <div className="flex flex-col items-center mb-8">
+            <div className="w-16 h-16 bg-white rounded-xl shadow-md p-2 flex items-center justify-center mb-4"><img src="dabarlogo.png" alt="DA-BAR" className="w-full h-full object-contain" /></div>
+            <h1 className="text-2xl font-black text-slate-800 tracking-tight">PMIS Portal</h1>
+            <p className="text-sm text-slate-500 mt-1">PMU Project Management Information System</p>
+          </div>
+          <form onSubmit={handleAuthSubmit} className="space-y-4">
+            {authError && <div className="bg-red-50 text-red-600 p-3 rounded-lg text-sm border border-red-100 flex items-center"><AlertCircle className="w-4 h-4 mr-2 shrink-0" /> {authError}</div>}
+            <div><label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Username</label><input required type="text" value={authForm.username} onChange={e => setAuthForm({...authForm, username: e.target.value})} className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500" placeholder="Enter your username" /></div>
+            <div><label className="block text-xs font-bold text-slate-600 uppercase tracking-wide mb-1">Password</label><input required type="password" value={authForm.password} onChange={e => setAuthForm({...authForm, password: e.target.value})} className="w-full px-4 py-3 bg-slate-50 border border-slate-200 rounded-xl text-sm focus:ring-2 focus:ring-blue-500" placeholder="••••••••" /></div>
+            <button type="submit" className="w-full bg-blue-600 hover:bg-blue-700 text-white font-bold py-3 rounded-xl transition-all shadow-md mt-2 flex justify-center items-center">
+              {loginMode === 'login' ? (
+                 <span className="flex items-center"><Lock className="w-4 h-4 mr-2" /> Sign In</span>
+              ) : (
+                 <span className="flex items-center"><ShieldCheck className="w-4 h-4 mr-2" /> Register Account</span>
+              )}
+            </button>
+          </form>
+          <div className="mt-6 text-center border-t border-slate-100 pt-4">
+            <button type="button" onClick={() => setLoginMode(loginMode === 'login' ? 'register' : 'login')} className="text-sm text-blue-600 hover:text-blue-800 font-medium">
+              {loginMode === 'login' ? "Don't have an account? Register" : "Already have an account? Sign In"}
+            </button>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  const navItems = [
+    { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
+    { id: 'projects', label: 'Projects Database', icon: FolderKanban },
+    { id: 'agencies', label: 'IA Liquidation', icon: Building2 },
+    { id: 'orsdv', label: 'ORS/DV Tracking', icon: FileText },
+    { id: 'barno1', label: 'BAR No. 1 (Targets)', icon: FileSpreadsheet },
+    { id: 'reports', label: 'Report Generation', icon: Printer },
+    ...(appUser.role === 'admin' ? [{ id: 'users', label: 'User Management', icon: Users }] : []),
+  ];
+
+  return (
+    <div className="min-h-screen bg-slate-50 flex flex-col md:flex-row font-sans text-slate-900">
+      <div className="md:hidden bg-blue-800 text-white p-4 flex justify-between items-center shadow-md z-20 relative print:hidden">
+        <div className="flex items-center space-x-3">
+          <div className="w-9 h-9 bg-white rounded-md flex items-center justify-center p-1 shadow-sm"><img src="dabarlogo.png" alt="DA-BAR" className="w-full h-full object-contain" /></div>
+          <span className="font-bold text-lg tracking-wide">PMIS</span>
+        </div>
+        <button onClick={() => setMobileMenuOpen(!mobileMenuOpen)} className="p-2"><Menu className="w-6 h-6" /></button>
+      </div>
+
+      <nav className={`${mobileMenuOpen ? 'flex' : 'hidden'} md:flex flex-col w-full md:w-64 bg-slate-900 text-slate-300 transition-all duration-300 absolute md:relative z-10 h-[calc(100vh-64px)] md:h-screen print:hidden`}>
+        <div className="hidden md:flex items-center p-6 space-x-3 mb-4 border-b border-slate-800">
+          <div className="w-12 h-12 bg-white rounded-lg flex items-center justify-center shadow-lg p-1.5 shrink-0"><img src="dabarlogo.png" alt="DA-BAR" className="w-full h-full object-contain" /></div>
+          <div><h1 className="font-black text-white text-xl leading-tight tracking-wider">PMIS</h1><p className="text-[10px] text-blue-300 uppercase font-semibold tracking-widest mt-0.5">PMU Project Management Information System</p></div>
+        </div>
+        <div className="px-4 py-2 space-y-1 flex-1 overflow-y-auto">
+          <p className="px-4 text-xs font-semibold text-slate-500 uppercase tracking-wider mb-4 mt-2">Main Menu</p>
+          {navItems.map((item) => {
+            const Icon = item.icon;
+            return (
+              <button key={item.id} onClick={() => { setActiveTab(item.id); setMobileMenuOpen(false); }} className={`w-full flex items-center space-x-3 px-4 py-3 rounded-lg transition-colors text-sm font-medium ${activeTab === item.id ? 'bg-blue-600 text-white shadow-md' : 'hover:bg-slate-800 hover:text-white'}`}>
+                <Icon className={`w-5 h-5 ${activeTab === item.id ? 'text-blue-200' : 'text-slate-400'}`} /><span>{item.label}</span>
+              </button>
+            )
+          })}
+        </div>
+        <div className="p-6 mt-auto border-t border-slate-800">
+          <div className="bg-slate-800/50 rounded-lg p-4 border border-slate-700">
+            <div className="flex items-center space-x-3 mb-2"><AlertCircle className="text-emerald-400 w-5 h-5" /><p className="text-sm font-bold text-white">System Active</p></div>
+            <p className="text-[10px] text-slate-400 leading-relaxed mb-3">Live syncing with DB enabled.</p>
+            <button onClick={handleLogout} className="w-full text-xs bg-slate-700 hover:bg-slate-600 text-white py-2 rounded-md transition-colors font-medium">Log Out</button>
+          </div>
+        </div>
+      </nav>
+
+      <main className="flex-1 flex flex-col h-screen overflow-hidden">
+        <header className="hidden md:flex bg-white h-16 border-b border-slate-200 items-center justify-between px-8 shrink-0 print:hidden">
+          <h2 className="text-lg font-bold text-slate-700 capitalize flex items-center">{navItems.find(n => n.id === activeTab)?.label || activeTab.replace('-', ' ')}</h2>
+          <div className="flex items-center space-x-4">
+            <button className="p-2 text-slate-400 hover:text-blue-600 transition-colors relative"><Bell className="w-5 h-5" /><span className="absolute top-1.5 right-1.5 w-2 h-2 bg-red-500 rounded-full border-2 border-white"></span></button>
+            <div className="flex items-center space-x-3 pl-4 border-l border-slate-200">
+              <div className="text-right hidden lg:block"><p className="text-xs font-bold text-slate-700 capitalize">{appUser.username}</p><p className="text-[10px] text-slate-500 uppercase tracking-wider">{appUser.role.replace('_', ' ')}</p></div>
+              <div className="w-9 h-9 rounded-full bg-blue-100 flex items-center justify-center text-blue-700 font-bold text-sm border border-blue-200 shadow-sm uppercase">{appUser.username.substring(0,2)}</div>
+            </div>
+          </div>
+        </header>
+
+        <div className="flex-1 overflow-auto p-4 md:p-8 bg-slate-50/50">
+          <div className="max-w-7xl mx-auto h-full">
+            {activeTab === 'dashboard' && <DashboardView projects={projects} />}
+            {activeTab === 'projects' && <ProjectsView projects={projects} appUser={appUser} />}
+            {activeTab === 'agencies' && <AgenciesView />}
+            {activeTab === 'orsdv' && <OrsDvView orsRecords={orsRecords} appUser={appUser} />}
+            {activeTab === 'barno1' && <BarNo1View projects={projects} />}
+            {activeTab === 'reports' && <ReportsView projects={projects} />}
+            {activeTab === 'users' && appUser.role === 'admin' && <UserManagementView usersList={usersList} />}
+          </div>
+        </div>
+      </main>
+    </div>
+  );
+}
